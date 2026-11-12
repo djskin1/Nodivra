@@ -10,4 +10,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
   </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Nodivra.Shared\Nodivra.Shared.csproj" />
+  </ItemGroup>
 </Project>

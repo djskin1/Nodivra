@@ -7,4 +7,8 @@
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
   </PropertyGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\Nodivra.Shared\Nodivra.Shared.csproj" />
+  </ItemGroup>
+
 </Project>
