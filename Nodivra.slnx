@@ -1,1 +1,6 @@
-<Solution />
+<Solution>
+  <Project Path="Nodivra.Agent/Nodivra.Agent.csproj" />
+  <Project Path="Nodivra.Api/Nodivra.Api.csproj" />
+  <Project Path="Nodivra.Shared/Nodivra.Shared.csproj" />
+  <Project Path="Nodivra.Web/Nodivra.Web.csproj" />
+</Solution>
