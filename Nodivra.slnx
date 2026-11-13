@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="Nodivra.Agent/Nodivra.Agent.csproj" />
   <Project Path="Nodivra.Api/Nodivra.Api.csproj" />
+  <Project Path="Nodivra.Infrastructure/Nodivra.Infrastructure.csproj" Id="d652e9ab-8eb7-4189-9d09-0c46178e552f" />
   <Project Path="Nodivra.Shared/Nodivra.Shared.csproj" />
   <Project Path="Nodivra.Web/Nodivra.Web.csproj" />
 </Solution>

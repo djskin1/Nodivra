@@ -1,0 +1,46 @@
+﻿
+using Microsoft.EntityFrameworkCore;
+using Nodivra.Infrastructure.Entities;
+
+namespace Nodivra.Infrastructure.Data;
+
+public sealed class NodivraDbContext : DbContext
+{
+    public NodivraDbContext(
+        DbContextOptions<NodivraDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<DeviceRecord> Devices =>
+        Set<DeviceRecord>();
+
+    protected override void OnModelCreating(
+        ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<DeviceRecord>(entity =>
+        {
+            entity.ToTable("Devices");
+
+            entity.HasKey(x => x.Id);
+
+            entity.Property(x => x.ComputerName)
+                .HasMaxLength(255)
+                .IsRequired();
+
+            entity.HasIndex(x => x.ComputerName);
+
+            entity.Property(x => x.OperatingSystem)
+                .HasMaxLength(255);
+
+            entity.Property(x => x.AgentVersion)
+                .HasMaxLength(50);
+
+            entity.Property(x => x.InventoryJson)
+                .HasColumnType("nvarchar(max)")
+                .IsRequired();
+        });
+    }
+}
