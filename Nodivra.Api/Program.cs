@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Shared;
+using Nodivra.Api.Setup;
+
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -9,7 +11,11 @@ var builder = WebApplication.CreateBuilder(args);
 // Database
 var connectionString = builder.Configuration.GetConnectionString("NodivraDatabase");
 
-if(!string.IsNullOrWhiteSpace(connectionString))
+//Guard
+builder.Services.AddSingleton<SetupBootstrapGuard>();
+
+
+if (!string.IsNullOrWhiteSpace(connectionString))
 {
     builder.Services.AddDbContext<NodivraDbContext>(options =>
     {
