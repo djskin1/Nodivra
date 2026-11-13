@@ -34,19 +34,49 @@ if (app.Environment.IsDevelopment())
 
     // Ontvang gegevens van een agent.
     app.MapPost("/api/agents/heartbeat",
-        (DeviceHeartbeat device) =>
+    (DeviceHeartbeat device, HttpContext context) =>
+    {
+        if (string.IsNullOrWhiteSpace(device.ComputerName))
         {
-            if (string.IsNullOrWhiteSpace(device.ComputerName))
-                return Results.BadRequest("Computernaam ontbreekt.");
+            return Results.BadRequest(
+                "ComputerName is required.");
+        }
 
-            devices[device.ComputerName] = device;
+        // Server bepaalt zelf wanneer data ontvangen is.
+        var receivedAt = DateTimeOffset.UtcNow;
 
-            return Results.Ok(new
+        device.TimestampUtc = receivedAt;
+        device.FirstSeenUtc = receivedAt;
+
+        // Het IP-adres dat de API als verbinding ziet.
+        // Dit is niet altijd het publieke IP-adres.
+        var remoteIp = context.Connection.RemoteIpAddress;
+
+        if (remoteIp is not null && remoteIp.IsIPv4MappedToIPv6)
+            remoteIp = remoteIp.MapToIPv4();
+
+        device.ApiObservedIp = remoteIp?.ToString();
+
+        devices.AddOrUpdate(
+            device.ComputerName,
+            device,
+            (_, previous) =>
             {
-                Success = true,
-                ComputerName = device.ComputerName
+                // Bij volgende heartbeats behouden we First Seen.
+                device.FirstSeenUtc =
+                    previous.FirstSeenUtc ?? receivedAt;
+
+                return device;
             });
+
+        return Results.Ok(new
+        {
+            Success = true,
+            device.ComputerName,
+            device.FirstSeenUtc,
+            ReceivedAtUtc = receivedAt
         });
+    });
 
     // Vraag alle geregistreerde apparaten op.
     app.MapGet("/api/devices",

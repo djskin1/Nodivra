@@ -106,5 +106,61 @@
   "Errors.FORBIDDEN": "Je hebt onvoldoende rechten voor deze actie.",
   "Errors.VALIDATION_FAILED": "Controleer de ingevoerde gegevens.",
   "Errors.AGENT_OFFLINE": "De agent is momenteel offline.",
-  "Errors.UNKNOWN": "Er is een onverwachte fout opgetreden."
+  "Errors.UNKNOWN": "Er is een onverwachte fout opgetreden.",
+
+
+  "Extended.Identity": "Gebruiker en domein",
+  "Extended.LastUser": "Laatst bekende gebruiker",
+  "Extended.LastLogon": "Start laatste actieve aanmeldsessie",
+  "Extended.JoinType": "Verbindingstype",
+  "Extended.Domain": "Domein",
+  "Extended.Local": "Lokale computer",
+  "Extended.DomainJoined": "Domain Joined",
+  "Extended.EntraJoined": "Microsoft Entra Joined",
+  "Extended.HybridJoined": "Microsoft Entra Hybrid Joined",
+
+  "Extended.Hardware": "Systeeminformatie",
+  "Extended.Manufacturer": "Fabrikant",
+  "Extended.Model": "Computermodel",
+  "Extended.SerialNumber": "Serienummer",
+  "Extended.MotherboardManufacturer": "Moederbordfabrikant",
+  "Extended.MotherboardModel": "Moederbordmodel",
+  "Extended.BiosName": "BIOS-naam",
+  "Extended.BiosVersion": "BIOS-versie",
+
+  "Extended.Network": "Netwerk",
+  "Extended.InternalIp": "Interne IPv4-adressen",
+  "Extended.ExternalIp": "Publiek extern IP",
+  "Extended.ApiObservedIp": "Door API gezien IP",
+
+  "Extended.SystemStatus": "Systeemstatus",
+  "Extended.FirstSeen": "Voor het eerst gezien",
+  "Extended.LastBoot": "Laatste systeemstart",
+  "Extended.RebootRequired": "Herstart vereist",
+  "Extended.PatchStatus": "Windows-patchstatus",
+  "Extended.SoftwareStatus": "Software-updatestatus",
+
+  "Extended.Antivirus": "Antivirus",
+  "Extended.AntivirusProducts": "Gedetecteerde producten",
+  "Extended.DefenderEnabled": "Microsoft Defender actief",
+  "Extended.RealtimeProtection": "Realtimebeveiliging",
+  "Extended.SignatureVersion": "Signatureversie",
+  "Extended.SignatureAge": "Leeftijd signatures",
+  "Extended.Days": "dagen",
+
+  "Extended.Firewall": "Windows Firewall",
+  "Extended.InstalledApps": "Geïnstalleerde applicaties",
+  "Extended.AppName": "Applicatie",
+  "Extended.Version": "Versie",
+  "Extended.Publisher": "Uitgever",
+  "Extended.UpdateStatus": "Updatestatus",
+  "Extended.Processes": "Actieve processen",
+  "Extended.ProcessName": "Procesnaam",
+
+  "Extended.Yes": "Ja",
+  "Extended.No": "Nee",
+  "Extended.Unknown": "Onbekend",
+  "Extended.NotChecked": "Niet gecontroleerd",
+  "Extended.RestartRequired": "Herstart vereist"
+
 }

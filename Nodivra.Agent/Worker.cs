@@ -25,6 +25,10 @@ public class Worker : BackgroundService
 
         // Hardware één keer uitlezen bij starten.
         var device = WindowsInventoryReader.Read(_logger);
+        await WindowsExtendedInventoryReader.EnrichAsync(
+                device,
+                _logger,
+                stoppingToken);
 
         _logger.LogInformation(
             "Computer: {Computer} | Windows: {OS} | " +

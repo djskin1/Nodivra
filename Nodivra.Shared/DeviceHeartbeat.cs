@@ -19,6 +19,10 @@ public class DeviceHeartbeat
     public List<VolumeInfo> Volumes { get; set; } = [];
 
     public DateTimeOffset TimestampUtc { get; set; }
+
+    public DeviceExtendedInventory Extended { get; set; } = new();
+    public DateTimeOffset? FirstSeenUtc { get; set; }
+    public string? ApiObservedIp { get; set; }
 }
 
 public class ProcessorInfo

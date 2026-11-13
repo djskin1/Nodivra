@@ -106,5 +106,60 @@
   "Errors.FORBIDDEN": "You do not have permission to perform this action.",
   "Errors.VALIDATION_FAILED": "Please check the entered information.",
   "Errors.AGENT_OFFLINE": "The agent is currently offline.",
-  "Errors.UNKNOWN": "An unexpected error occurred."
+  "Errors.UNKNOWN": "An unexpected error occurred.",
+
+
+  "Extended.Identity": "User and domain",
+  "Extended.LastUser": "Last known user",
+  "Extended.LastLogon": "Latest active logon session start",
+  "Extended.JoinType": "Join type",
+  "Extended.Domain": "Domain",
+  "Extended.Local": "Local computer",
+  "Extended.DomainJoined": "Domain Joined",
+  "Extended.EntraJoined": "Microsoft Entra Joined",
+  "Extended.HybridJoined": "Microsoft Entra Hybrid Joined",
+
+  "Extended.Hardware": "System information",
+  "Extended.Manufacturer": "Manufacturer",
+  "Extended.Model": "Computer model",
+  "Extended.SerialNumber": "Serial number",
+  "Extended.MotherboardManufacturer": "Motherboard manufacturer",
+  "Extended.MotherboardModel": "Motherboard model",
+  "Extended.BiosName": "BIOS name",
+  "Extended.BiosVersion": "BIOS version",
+
+  "Extended.Network": "Network",
+  "Extended.InternalIp": "Internal IPv4 addresses",
+  "Extended.ExternalIp": "Public external IP",
+  "Extended.ApiObservedIp": "IP observed by API",
+
+  "Extended.SystemStatus": "System status",
+  "Extended.FirstSeen": "First seen",
+  "Extended.LastBoot": "Last boot",
+  "Extended.RebootRequired": "Restart required",
+  "Extended.PatchStatus": "Windows patch status",
+  "Extended.SoftwareStatus": "Software update status",
+
+  "Extended.Antivirus": "Antivirus",
+  "Extended.AntivirusProducts": "Detected products",
+  "Extended.DefenderEnabled": "Microsoft Defender enabled",
+  "Extended.RealtimeProtection": "Real-time protection",
+  "Extended.SignatureVersion": "Signature version",
+  "Extended.SignatureAge": "Signature age",
+  "Extended.Days": "days",
+
+  "Extended.Firewall": "Windows Firewall",
+  "Extended.InstalledApps": "Installed applications",
+  "Extended.AppName": "Application",
+  "Extended.Version": "Version",
+  "Extended.Publisher": "Publisher",
+  "Extended.UpdateStatus": "Update status",
+  "Extended.Processes": "Running processes",
+  "Extended.ProcessName": "Process name",
+
+  "Extended.Yes": "Yes",
+  "Extended.No": "No",
+  "Extended.Unknown": "Unknown",
+  "Extended.NotChecked": "Not checked",
+  "Extended.RestartRequired": "Restart required"
 }

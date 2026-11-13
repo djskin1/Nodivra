@@ -1,0 +1,343 @@
+﻿@using System.Globalization
+@using Nodivra.Shared
+@using Nodivra.Web.Localization
+
+@inject UiText L
+
+<div class="nd-details-grid mt-4">
+
+    <!-- USER AND DOMAIN -->
+    <section class="nd-panel">
+
+        <h3 class="nd-section-title">
+            @L["Extended.Identity"]
+        </h3>
+
+        <div class="nd-divider"></div>
+
+        <dl class="nd-facts">
+
+            <dt>@L["Extended.LastUser"]</dt>
+            <dd>@Value(Info.LastSignedInUser)</dd>
+
+            <dt>@L["Extended.LastLogon"]</dt>
+            <dd>@Date(Info.LastInteractiveLogonUtc)</dd>
+
+            <dt>@L["Extended.JoinType"]</dt>
+            <dd>
+                <span class="nd-chip">
+                    @JoinName(Info.JoinType)
+                </span>
+            </dd>
+
+            <dt>@L["Extended.Domain"]</dt>
+            <dd>@Value(Info.DomainName)</dd>
+
+        </dl>
+    </section>
+
+    <!-- HARDWARE DETAILS -->
+    <section class="nd-panel">
+
+        <h3 class="nd-section-title">
+            @L["Extended.Hardware"]
+        </h3>
+
+        <div class="nd-divider"></div>
+
+        <dl class="nd-facts">
+
+            <dt>@L["Extended.Manufacturer"]</dt>
+            <dd>@Value(Info.Manufacturer)</dd>
+
+            <dt>@L["Extended.Model"]</dt>
+            <dd>@Value(Info.Model)</dd>
+
+            <dt>@L["Extended.SerialNumber"]</dt>
+            <dd>@Value(Info.SerialNumber)</dd>
+
+            <dt>@L["Extended.MotherboardManufacturer"]</dt>
+            <dd>@Value(Info.MotherboardManufacturer)</dd>
+
+            <dt>@L["Extended.MotherboardModel"]</dt>
+            <dd>@Value(Info.MotherboardModel)</dd>
+
+            <dt>@L["Extended.BiosName"]</dt>
+            <dd>@Value(Info.BiosName)</dd>
+
+            <dt>@L["Extended.BiosVersion"]</dt>
+            <dd>@Value(Info.BiosVersion)</dd>
+
+        </dl>
+    </section>
+
+    <!-- NETWORK -->
+    <section class="nd-panel">
+
+        <h3 class="nd-section-title">
+            @L["Extended.Network"]
+        </h3>
+
+        <div class="nd-divider"></div>
+
+        <dl class="nd-facts">
+
+            <dt>@L["Extended.InternalIp"]</dt>
+            <dd>
+                @if (Info.InternalIpv4Addresses.Count > 0)
+                {
+                    @foreach (var ip in Info.InternalIpv4Addresses)
+                    {
+                        <div>@ip</div>
+                    }
+                }
+                else
+                {
+                    @L["Extended.Unknown"]
+                }
+            </dd>
+
+            <dt>@L["Extended.ApiObservedIp"]</dt>
+            <dd>@Value(Data.ApiObservedIp)</dd>
+
+            <dt>@L["Extended.ExternalIp"]</dt>
+            <dd>@L["Extended.NotChecked"]</dd>
+
+        </dl>
+    </section>
+
+    <!-- SYSTEM / BOOT -->
+    <section class="nd-panel">
+
+        <h3 class="nd-section-title">
+            @L["Extended.SystemStatus"]
+        </h3>
+
+        <div class="nd-divider"></div>
+
+        <dl class="nd-facts">
+
+            <dt>@L["Extended.FirstSeen"]</dt>
+            <dd>@Date(Data.FirstSeenUtc)</dd>
+
+            <dt>@L["Extended.LastBoot"]</dt>
+            <dd>@Date(Info.LastBootUtc)</dd>
+
+            <dt>@L["Extended.RebootRequired"]</dt>
+            <dd>@BooleanText(Info.RebootRequired)</dd>
+
+            <dt>@L["Extended.PatchStatus"]</dt>
+            <dd>@UpdateText(Info.PatchStatus)</dd>
+
+            <dt>@L["Extended.SoftwareStatus"]</dt>
+            <dd>@UpdateText(Info.SoftwareStatus)</dd>
+
+        </dl>
+    </section>
+
+    <!-- ANTIVIRUS -->
+    <section class="nd-panel">
+
+        <h3 class="nd-section-title">
+            @L["Extended.Antivirus"]
+        </h3>
+
+        <div class="nd-divider"></div>
+
+        <dl class="nd-facts">
+
+            <dt>@L["Extended.AntivirusProducts"]</dt>
+            <dd>
+                @if (Info.Antivirus.Products.Count > 0)
+                {
+                    @string.Join(", ", Info.Antivirus.Products)
+                }
+                else
+                {
+                    @L["Extended.Unknown"]
+                }
+            </dd>
+
+            <dt>@L["Extended.DefenderEnabled"]</dt>
+            <dd>@BooleanText(Info.Antivirus.DefenderEnabled)</dd>
+
+            <dt>@L["Extended.RealtimeProtection"]</dt>
+            <dd>
+                @BooleanText(
+                    Info.Antivirus.DefenderRealtimeProtection)
+            </dd>
+
+            <dt>@L["Extended.SignatureVersion"]</dt>
+            <dd>
+                @Value(Info.Antivirus.DefenderSignatureVersion)
+            </dd>
+
+            <dt>@L["Extended.SignatureAge"]</dt>
+            <dd>
+                @if (Info.Antivirus.DefenderSignatureAgeDays is int age)
+                {
+                    <span>@age @L["Extended.Days"]</span>
+                }
+                else
+                {
+                    @L["Extended.Unknown"]
+                }
+            </dd>
+
+        </dl>
+    </section>
+
+    <!-- FIREWALL -->
+    <section class="nd-panel">
+
+        <h3 class="nd-section-title">
+            @L["Extended.Firewall"]
+        </h3>
+
+        <div class="nd-divider"></div>
+
+        @if (Info.FirewallProfiles.Count == 0)
+        {
+            <p class="nd-muted">@L["Extended.Unknown"]</p>
+        }
+        else
+        {
+            <dl class="nd-facts">
+                @foreach (var profile in Info.FirewallProfiles)
+                {
+                    <dt>@profile.Name</dt>
+
+                    <dd>
+                        @BooleanText(profile.Enabled)
+                    </dd>
+                }
+            </dl>
+        }
+    </section>
+
+</div>
+
+<!-- INSTALLED APPLICATIONS -->
+<details class="nd-panel mt-4">
+
+    <summary class="nd-section-title">
+        @L["Extended.InstalledApps"]
+        (@Info.InstalledApplications.Count)
+    </summary>
+
+    <div class="nd-divider"></div>
+
+    <div class="nd-table-wrap">
+        <table class="nd-table">
+            <thead>
+                <tr>
+                    <th>@L["Extended.AppName"]</th>
+                    <th>@L["Extended.Version"]</th>
+                    <th>@L["Extended.Publisher"]</th>
+                    <th>@L["Extended.UpdateStatus"]</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var app in Info.InstalledApplications)
+                {
+                    <tr>
+                        <td>@app.Name</td>
+                        <td>@Value(app.Version)</td>
+                        <td>@Value(app.Publisher)</td>
+                        <td>@UpdateText(app.UpdateStatus)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</details>
+
+<!-- RUNNING PROCESSES -->
+<details class="nd-panel mt-4">
+
+    <summary class="nd-section-title">
+        @L["Extended.Processes"]
+        (@Info.RunningProcesses.Count)
+    </summary>
+
+    <div class="nd-divider"></div>
+
+    <div class="nd-table-wrap">
+        <table class="nd-table">
+            <thead>
+                <tr>
+                    <th>@L["Extended.ProcessName"]</th>
+                    <th>PID</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @foreach (var process in Info.RunningProcesses)
+                {
+                    <tr>
+                        <td>@process.Name</td>
+                        <td>@process.ProcessId</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired]
+    public DeviceHeartbeat Data { get; set; } = default!;
+
+    private DeviceExtendedInventory Info =>
+        Data.Extended ?? new DeviceExtendedInventory();
+
+    private CultureInfo Culture =>
+        CultureInfo.GetCultureInfo(L.Language);
+
+    private string Value(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? L["Extended.Unknown"]
+            : value;
+    }
+
+    private string Date(DateTimeOffset? value)
+    {
+        return value.HasValue
+            ? value.Value.ToLocalTime().ToString("g", Culture)
+            : L["Extended.Unknown"];
+    }
+
+    private string BooleanText(bool? value)
+    {
+        return value switch
+        {
+            true => L["Extended.Yes"],
+            false => L["Extended.No"],
+            _ => L["Extended.Unknown"]
+        };
+    }
+
+    private string JoinName(string? value)
+    {
+        return value switch
+        {
+            "Local" => L["Extended.Local"],
+            "DomainJoined" => L["Extended.DomainJoined"],
+            "EntraJoined" => L["Extended.EntraJoined"],
+            "HybridJoined" => L["Extended.HybridJoined"],
+            _ => L["Extended.Unknown"]
+        };
+    }
+
+    private string UpdateText(string? value)
+    {
+        return value switch
+        {
+            "NotChecked" => L["Extended.NotChecked"],
+            "RestartRequired" => L["Extended.RestartRequired"],
+            _ => L["Extended.Unknown"]
+        };
+    }
+}
