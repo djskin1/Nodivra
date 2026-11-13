@@ -1,0 +1,45 @@
+﻿
+<svg class="nd-icon @Class"
+     xmlns="http://www.w3.org/2000/svg"
+     width="20" height="20"
+     viewBox="0 0 24 24"
+     fill="none"
+     stroke="currentColor"
+     stroke-width="1.8"
+     stroke-linecap="round"
+     stroke-linejoin="round"
+     aria-hidden="true">
+    <path d="@IconPath" />
+</svg>
+
+@code {
+    [Parameter]
+    public string Name { get; set; } = "";
+
+    [Parameter]
+    public string Class { get; set; } = "";
+
+    private string IconPath => Name switch
+    {
+        "dashboard" => "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
+        "devices" => "M3 4h18v13H3z M8 21h8 M12 17v4",
+        "reports" => "M4 3h16v18H4z M8 16v-4 M12 16V8 M16 16v-6",
+        "sites" => "M4 21V5l8-3 8 3v16 M2 21h20 M10 21v-4h4v4",
+        "monitoring" => "M2 12h4l3-7 5 14 3-7h5",
+        "software" => "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z M3 9h18 M8 15l3 3 5-5",
+        "remote" => "M3 4h18v12H3z M8 20h8 M12 16v4",
+        "automation" => "M3 7h7v7H3z M14 3h7v7h-7z M14 14h7v7h-7z M10 10h4 M17 10v4",
+        "administration" => "M12 2l2 3 3.5-.5 1 3.5 3 2-1.5 3 1.5 3-3 2-1 3.5-3.5-.5-2 3-2-3-3.5.5-1-3.5-3-2 1.5-3L2.5 10l3-2 1-3.5L10 5z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+        "search" => "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16z M21 21l-4.35-4.35",
+        "menu" => "M3 6h18 M3 12h18 M3 18h18",
+        "close" => "M18 6 6 18 M6 6l12 12",
+        "moon" => "M20 15.6A8 8 0 0 1 8.4 4 8 8 0 1 0 20 15.6z",
+        "sun" => "M12 3v2 M12 19v2 M3 12h2 M19 12h2 M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z",
+        "chevron" => "M6 9l6 6 6-6",
+        "arrow" => "M5 12h14 M13 6l6 6-6 6",
+        "user" => "M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2 M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
+        "language" => "M3 5h12 M9 3v2 M5 9l8 8 M13 9l-8 8 M16 5h5 M18.5 5l-4 16 M18.5 5l4 16",
+        "logout" => "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9",
+        _ => "M12 12h.01"
+    };
+}

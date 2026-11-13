@@ -1,12 +1,18 @@
 using Nodivra.Web.Components;
+using Nodivra.Web.Localization;
+
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Language
+builder.Services.AddSingleton<UiCatalog>();
+builder.Services.AddScoped<UiText>();
 
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
-// api input
+// Api input
 builder.Services.AddHttpClient("NodivraApi", client =>
 {
     var apiURL = builder.Configuration["Api:BaseUrl"]

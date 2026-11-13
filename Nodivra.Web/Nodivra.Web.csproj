@@ -11,4 +11,9 @@
     <ProjectReference Include="..\Nodivra.Shared\Nodivra.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Resources\" />
+    <Folder Include="wwwroot\assets\nodivra\" />
+  </ItemGroup>
+
 </Project>

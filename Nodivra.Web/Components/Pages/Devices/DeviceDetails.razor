@@ -1,193 +1,356 @@
 ﻿@page "/devices/{ComputerName}"
+
 @using System.Net
 @using System.Net.Http.Json
 @using System.Globalization
 @using Nodivra.Shared
+@using Nodivra.Web.Localization
+
 @inject IHttpClientFactory HttpClientFactory
+@inject UiText L
+@inject ILogger<DeviceDetails> Logger
+
+@implements IDisposable
 
 <PageTitle>NODIVRA - @ComputerName</PageTitle>
 
-<div class="d-flex justify-content-between align-items-center mb-4">
+@{
+    // Eén vaste verwijzing gedurende deze render.
+    // Hierdoor wordt een wijziging van het device-veld
+    // tijdens het laden geen NullReferenceException.
+    var displayedDevice = device;
+}
+
+<!-- HEADER -->
+<div class="nd-page-heading">
     <div>
-        <a href="/devices" class="text-decoration-none">
-            ← Terug naar apparaten
-        </a>
-        <h1 class="mt-2">@ComputerName</h1>
+        <div class="nd-breadcrumb">
+            <a href="/devices">
+                @L["Devices.Back"]
+            </a>
+        </div>
+
+        <h1 class="nd-page-title">
+            @ComputerName
+        </h1>
+
+        <p class="nd-page-subtitle">
+            @L["Devices.OperatingSystem"]
+        </p>
     </div>
 
-    <button class="btn btn-primary"
+    <button type="button"
+            class="nd-btn"
+            disabled="@isLoading"
             @onclick="LoadDeviceAsync">
-        Vernieuwen
+        @L["Devices.Refresh"]
     </button>
 </div>
 
 @if (isLoading)
 {
-    <p>Computergegevens laden...</p>
+    <div class="nd-panel">
+        <div class="d-flex align-items-center gap-3">
+            <div class="spinner-border spinner-border-sm"
+                 role="status">
+            </div>
+
+            <span>@L["Devices.Loading"]</span>
+        </div>
+    </div>
 }
 else if (notFound)
 {
-    <div class="alert alert-warning">
-        Computer niet gevonden.
+    <div class="alert alert-warning" role="alert">
+        @L.Error(ApiErrorCodes.DeviceNotFound)
     </div>
 }
-else if (errorMessage is not null)
+else if (errorCode is not null)
 {
-    <div class="alert alert-danger">
-        @errorMessage
+    <div class="alert alert-danger" role="alert">
+        @L.Error(errorCode)
     </div>
 }
-else if (device is not null)
+else if (displayedDevice is not null)
 {
-    <div class="mb-4">
-        @if (IsOnline(device))
+    <!-- DEVICE STATUS -->
+    <div class="nd-device-hero">
+
+        <div class="nd-device-title">
+
+            <div class="nd-device-icon">
+                <img src="/assets/nodivra/nodivra-favicon.svg"
+                     alt=""
+                     width="32"
+                     height="32" />
+            </div>
+
+            <div>
+                <h2>@displayedDevice.ComputerName</h2>
+
+                <div class="nd-device-badges">
+
+                    @if (IsOnline(displayedDevice))
+                    {
+                        <span class="nd-chip nd-chip-success">
+                            @L["Devices.Online"]
+                        </span>
+                    }
+                    else
+                    {
+                        <span class="nd-chip nd-chip-danger">
+                            @L["Devices.Offline"]
+                        </span>
+                    }
+
+                    <span class="nd-chip">
+                        @L["Devices.AgentVersion"]:
+                        @displayedDevice.AgentVersion
+                    </span>
+
+                    <span class="nd-chip">
+                        @displayedDevice.OsArchitecture
+                    </span>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- WINDOWS & HARDWARE -->
+    <div class="nd-details-grid">
+
+        <!-- WINDOWS -->
+        <section class="nd-panel">
+
+            <h3 class="nd-section-title">
+                @L["Devices.OperatingSystem"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            <dl class="nd-facts">
+
+                <dt>@L["Devices.OperatingSystem"]</dt>
+                <dd>@displayedDevice.OperatingSystem</dd>
+
+                <dt>@L["Devices.Release"]</dt>
+                <dd>@displayedDevice.WindowsRelease</dd>
+
+                <dt>@L["Devices.Build"]</dt>
+                <dd>@displayedDevice.OsBuild</dd>
+
+                <dt>@L["Devices.Architecture"]</dt>
+                <dd>@displayedDevice.OsArchitecture</dd>
+
+                <dt>@L["Devices.AgentVersion"]</dt>
+                <dd>@displayedDevice.AgentVersion</dd>
+
+                <dt>@L["Devices.LastHeartbeat"]</dt>
+                <dd>@FormatDate(displayedDevice.TimestampUtc)</dd>
+
+            </dl>
+        </section>
+
+        <!-- PROCESSOR -->
+        <section class="nd-panel">
+
+            <h3 class="nd-section-title">
+                @L["Devices.Processor"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            @if (displayedDevice.Processors is { Count: > 0 })
+            {
+                @foreach (var cpu in displayedDevice.Processors)
+                {
+                    <dl class="nd-facts">
+
+                        <dt>@L["Devices.Model"]</dt>
+                        <dd>@cpu.Name</dd>
+
+                        <dt>@L["Devices.Cores"]</dt>
+                        <dd>@cpu.Cores</dd>
+
+                        <dt>@L["Devices.Threads"]</dt>
+                        <dd>@cpu.Threads</dd>
+
+                    </dl>
+
+                    <div class="nd-divider"></div>
+                }
+            }
+            else
+            {
+                <p class="nd-muted">
+                    @L["Devices.NotAvailable"]
+                </p>
+            }
+        </section>
+
+        <!-- MEMORY -->
+        <section class="nd-panel">
+
+            <h3 class="nd-section-title">
+                @L["Devices.Memory"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            <div class="nd-big-metric">
+                @FormatNumber(displayedDevice.TotalMemoryGiB) GiB
+            </div>
+
+            <p class="nd-muted">
+                @L["Devices.TotalMemory"]
+            </p>
+
+            @if (displayedDevice.MemoryModules is { Count: > 0 })
+            {
+                @foreach (var memory in displayedDevice.MemoryModules)
+                {
+                    <div class="nd-divider"></div>
+
+                    <div class="nd-small-line">
+
+                        <strong>
+                            @FormatNumber(memory.SizeGiB) GiB
+                        </strong>
+
+                        <span>
+                            @memory.SpeedMHz MHz
+                        </span>
+
+                    </div>
+
+                    <div class="nd-small-line">
+                        <span>@L["Devices.PartNumber"]</span>
+                        <strong>@memory.PartNumber</strong>
+                    </div>
+                }
+            }
+            else
+            {
+                <p class="nd-muted">
+                    @L["Devices.NotAvailable"]
+                </p>
+            }
+        </section>
+
+        <!-- GPU -->
+        <section class="nd-panel">
+
+            <h3 class="nd-section-title">
+                @L["Devices.Gpu"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            @if (displayedDevice.Gpus is { Count: > 0 })
+            {
+                @foreach (var gpu in displayedDevice.Gpus)
+                {
+                    <div class="nd-small-line">
+                        <strong>@gpu</strong>
+                    </div>
+                }
+            }
+            else
+            {
+                <p class="nd-muted">
+                    @L["Devices.NotAvailable"]
+                </p>
+            }
+        </section>
+
+    </div>
+
+    <!-- STORAGE -->
+    <section class="nd-panel mt-4">
+
+        <h3 class="nd-section-title">
+            @L["Devices.Storage"]
+        </h3>
+
+        <div class="nd-divider"></div>
+
+        <!-- PHYSICAL DISKS -->
+        @if (displayedDevice.StorageDevices is { Count: > 0 })
         {
-            <span class="badge bg-success">Online</span>
+            @foreach (var storage in displayedDevice.StorageDevices)
+            {
+                <div class="nd-small-line">
+
+                    <strong>@storage.Model</strong>
+
+                    <span>
+                        @FormatNumber(storage.SizeGiB) GiB
+                    </span>
+
+                </div>
+            }
         }
         else
         {
-            <span class="badge bg-danger">Offline</span>
+            <p class="nd-muted">
+                @L["Devices.NotAvailable"]
+            </p>
         }
 
-        <span class="badge bg-secondary ms-2">
-            Agent @device.AgentVersion
-        </span>
-    </div>
+        <!-- VOLUMES -->
+        @if (displayedDevice.Volumes is { Count: > 0 })
+        {
+            @foreach (var volume in displayedDevice.Volumes)
+            {
+                <div class="mt-4">
 
-    <div class="row g-3">
+                    <div class="nd-volume-heading">
 
-        <!-- WINDOWS -->
-        <div class="col-md-6">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <h5>Windows</h5>
-                    <hr />
+                        <strong>@volume.DriveLetter</strong>
 
-                    <p>
-                        <strong>OS:</strong>
-                        @device.OperatingSystem
-                    </p>
+                        <span class="nd-muted">
+                            @L["Devices.FreeSpace"]:
+                            @FormatNumber(volume.FreeGiB) GiB
+                            /
+                            @FormatNumber(volume.TotalGiB) GiB
+                        </span>
 
-                    <p>
-                        <strong>Release:</strong>
-                        @device.WindowsRelease
-                    </p>
+                    </div>
 
-                    <p>
-                        <strong>Build:</strong>
-                        @device.OsBuild
-                    </p>
+                    <div class="nd-progress"
+                         role="progressbar"
+                         aria-label="@volume.DriveLetter"
+                         aria-valuenow="@DiskUsageInteger(volume)"
+                         aria-valuemin="0"
+                         aria-valuemax="100">
 
-                    <p>
-                        <strong>Architectuur:</strong>
-                        @device.OsArchitecture
-                    </p>
+                        <span style="@DiskUsageWidth(volume)"></span>
 
-                    <p>
-                        <strong>Laatste heartbeat:</strong>
-                        @(device.TimestampUtc.ToLocalTime().ToString("dd-MM-yyyy HH:mm:ss"))
-                    </p>
+                    </div>
+
+                    <div class="nd-stat-bottom">
+
+                        <span>@L["Devices.DiskUsage"]</span>
+
+                        <strong>
+                            @FormatNumber(DiskUsage(volume))%
+                        </strong>
+
+                    </div>
+
                 </div>
-            </div>
-        </div>
+            }
+        }
 
-        <!-- PROCESSOR -->
-        <div class="col-md-6">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <h5>Processor</h5>
-                    <hr />
-
-                    @foreach (var cpu in device.Processors)
-                    {
-                        <p><strong>Model:</strong> @cpu.Name</p>
-                        <p><strong>Cores:</strong> @cpu.Cores</p>
-                        <p><strong>Threads:</strong> @cpu.Threads</p>
-                    }
-                </div>
-            </div>
-        </div>
-
-        <!-- MEMORY -->
-        <div class="col-md-6">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <h5>Geheugen</h5>
-                    <hr />
-
-                    <h3>@device.TotalMemoryGiB.ToString("F1") GiB</h3>
-
-                    @foreach (var memory in device.MemoryModules)
-                    {
-                        <div class="border-top pt-2 mt-2">
-                            <strong>@memory.SizeGiB.ToString("F1") GiB</strong>
-                            <p class="mb-1">
-                                Snelheid: @memory.SpeedMHz MHz
-                            </p>
-                            <small>@memory.PartNumber</small>
-                        </div>
-                    }
-                </div>
-            </div>
-        </div>
-
-        <!-- GPU -->
-        <div class="col-md-6">
-            <div class="card h-100 shadow-sm">
-                <div class="card-body">
-                    <h5>Videokaarten</h5>
-                    <hr />
-
-                    @foreach (var gpu in device.Gpus)
-                    {
-                        <div class="mb-3">
-                            <strong>@gpu</strong>
-                        </div>
-                    }
-                </div>
-            </div>
-        </div>
-
-        <!-- STORAGE -->
-        <div class="col-12">
-            <div class="card shadow-sm">
-                <div class="card-body">
-                    <h5>Opslag</h5>
-                    <hr />
-
-                    @foreach (var storage in device.StorageDevices)
-                    {
-                        <p>
-                            <strong>@storage.Model</strong>
-                            — @storage.SizeGiB.ToString("F1") GiB
-                        </p>
-                    }
-
-                    @foreach (var volume in device.Volumes)
-                    {
-                        <div class="mt-4">
-                            <div class="d-flex justify-content-between">
-                                <strong>@volume.DriveLetter</strong>
-                                <span>
-                                    @volume.FreeGiB.ToString("F1") GiB vrij
-                                    van @volume.TotalGiB.ToString("F1") GiB
-                                </span>
-                            </div>
-
-                            <div class="progress mt-2">
-                                <div class="progress-bar"
-                                     role="progressbar"
-                                     style="@DiskUsageWidth(volume)"
-                                     aria-valuenow="@DiskUsage(volume)"
-                                     aria-valuemin="0"
-                                     aria-valuemax="100">
-                                </div>
-                            </div>
-                        </div>
-                    }
-                </div>
-            </div>
-        </div>
+    </section>
+}
+else
+{
+    <div class="nd-panel">
+        <p class="nd-muted">
+            @L["Devices.NotAvailable"]
+        </p>
     </div>
 }
 
@@ -196,20 +359,42 @@ else if (device is not null)
     public string ComputerName { get; set; } = "";
 
     private DeviceHeartbeat? device;
+
     private bool isLoading = true;
     private bool notFound;
-    private string? errorMessage;
+    private string? errorCode;
+
+    // INITIALIZATION
+
+    protected override void OnInitialized()
+    {
+        L.Changed += RefreshLanguage;
+    }
 
     protected override async Task OnParametersSetAsync()
     {
         await LoadDeviceAsync();
     }
 
+    // LANGUAGE
+
+    private void RefreshLanguage()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= RefreshLanguage;
+    }
+
+    // API COMMUNICATION
+
     private async Task LoadDeviceAsync()
     {
         isLoading = true;
         notFound = false;
-        errorMessage = null;
+        errorCode = null;
         device = null;
 
         try
@@ -228,14 +413,66 @@ else if (device is not null)
                 return;
             }
 
-            response.EnsureSuccessStatusCode();
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                errorCode = ApiErrorCodes.Unauthorized;
+                return;
+            }
 
-            device = await response.Content
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                errorCode = ApiErrorCodes.Forbidden;
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                Logger.LogWarning(
+                    "Device API returned HTTP {StatusCode} for {ComputerName}",
+                    (int)response.StatusCode,
+                    ComputerName);
+
+                errorCode = ApiErrorCodes.Unknown;
+                return;
+            }
+
+            var result = await response.Content
                 .ReadFromJsonAsync<DeviceHeartbeat>();
+
+            if (result is null)
+            {
+                errorCode = ApiErrorCodes.Unknown;
+                return;
+            }
+
+            device = result;
+        }
+        catch (HttpRequestException ex)
+        {
+            Logger.LogWarning(
+                ex,
+                "Unable to reach NODIVRA API for {ComputerName}",
+                ComputerName);
+
+            errorCode = ApiErrorCodes.ApiUnavailable;
+        }
+        catch (TaskCanceledException ex)
+        {
+            Logger.LogWarning(
+                ex,
+                "NODIVRA API request timeout for {ComputerName}",
+                ComputerName);
+
+            errorCode = ApiErrorCodes.ApiUnavailable;
         }
         catch (Exception ex)
         {
-            errorMessage = $"Fout bij ophalen: {ex.Message}";
+            Logger.LogError(
+                ex,
+                "Unexpected device details error for {ComputerName}",
+                ComputerName);
+
+            errorCode = ApiErrorCodes.Unknown;
         }
         finally
         {
@@ -243,12 +480,33 @@ else if (device is not null)
         }
     }
 
+    // ONLINE / OFFLINE STATUS
+
     private static bool IsOnline(DeviceHeartbeat d)
     {
         var age = DateTimeOffset.UtcNow - d.TimestampUtc;
+
         return age >= TimeSpan.Zero &&
                age < TimeSpan.FromSeconds(90);
     }
+
+    // FORMATTING
+
+    private CultureInfo CurrentCulture =>
+        CultureInfo.GetCultureInfo(L.Language);
+
+    private string FormatDate(DateTimeOffset value)
+    {
+        return value.ToLocalTime()
+            .ToString("g", CurrentCulture);
+    }
+
+    private string FormatNumber(double value)
+    {
+        return value.ToString("N1", CurrentCulture);
+    }
+
+    // DISK USAGE
 
     private static double DiskUsage(VolumeInfo volume)
     {
@@ -257,13 +515,20 @@ else if (device is not null)
 
         return Math.Clamp(
             (1 - volume.FreeGiB / volume.TotalGiB) * 100,
-            0, 100);
+            0,
+            100);
+    }
+
+    private static int DiskUsageInteger(VolumeInfo volume)
+    {
+        return (int)Math.Round(DiskUsage(volume));
     }
 
     private static string DiskUsageWidth(VolumeInfo volume)
     {
         return "width: " +
             DiskUsage(volume).ToString(
-                "0", CultureInfo.InvariantCulture) + "%";
+                "0.##",
+                CultureInfo.InvariantCulture) + "%";
     }
 }
