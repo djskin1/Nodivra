@@ -1,8 +1,22 @@
 using System.Collections.Concurrent;
+using Microsoft.EntityFrameworkCore;
+using Nodivra.Infrastructure.Data;
 using Nodivra.Shared;
 
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Database
+var connectionString = builder.Configuration.GetConnectionString("NodivraDatabase");
+
+if(!string.IsNullOrWhiteSpace(connectionString))
+{
+    builder.Services.AddDbContext<NodivraDbContext>(options =>
+    {
+        options.UseSqlServer(connectionString);
+    });
+}
+
 
 // Add services to the container.
 
@@ -11,6 +25,42 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+//test DB
+
+if (app.Environment.IsDevelopment() &&
+    !string.IsNullOrWhiteSpace(connectionString))
+{
+    try
+    {
+        await using var scope =
+            app.Services.CreateAsyncScope();
+
+        var database = scope.ServiceProvider
+            .GetRequiredService<NodivraDbContext>();
+
+        var connected =
+            await database.Database.CanConnectAsync();
+
+        if (connected)
+        {
+            app.Logger.LogInformation(
+                "NODIVRA database connection: SUCCESS");
+        }
+        else
+        {
+            app.Logger.LogWarning(
+                "NODIVRA database connection: FAILED");
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(
+            ex,
+            "NODIVRA database connection check failed");
+    }
+}
+
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
