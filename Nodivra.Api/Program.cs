@@ -51,6 +51,17 @@ if (app.Environment.IsDevelopment())
     // Vraag alle geregistreerde apparaten op.
     app.MapGet("/api/devices",
         () => Results.Ok(devices.Values.ToArray()));
+
+
+    app.MapGet("/api/devices/{computerName}",
+        (string computerName) =>
+        {
+            if (devices.TryGetValue(computerName, out var device))
+                return Results.Ok(device);
+
+            return Results.NotFound();
+        });
+
 }
 
 

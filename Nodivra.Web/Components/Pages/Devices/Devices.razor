@@ -1,0 +1,143 @@
+﻿@page "/devices"
+@using System.Net.Http.Json
+@using Nodivra.Shared
+@inject IHttpClientFactory HttpClientFactory
+
+<PageTitle>NODIVRA - Devices</PageTitle>
+
+<h1>Devices</h1>
+<p>Overzicht van geregistreerde Windows-computers en servers.</p>
+
+<button class="btn btn-primary mb-3"
+        @onclick="LoadDevicesAsync">
+    Vernieuwen
+</button>
+
+@if (isLoading)
+{
+    <p>Apparaten laden...</p>
+}
+else if (errorMessage != null)
+{
+    <div class="alert alert-danger">
+        @errorMessage
+    </div>
+}
+else if (devices.Count == 0)
+{
+    <div class="alert alert-info">
+        Er zijn nog geen apparaten geregistreerd.
+    </div>
+}
+else
+{
+    <div class="row mb-3">
+        <div class="col-md-4">
+            <div class="card p-3">
+                <h5>Totaal apparaten</h5>
+                <h2>@devices.Count</h2>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card p-3">
+                <h5>Online</h5>
+                <h2>@devices.Count(IsOnline)</h2>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card p-3">
+                <h5>Offline</h5>
+                <h2>@devices.Count(d => !IsOnline(d))</h2>
+            </div>
+        </div>
+    </div>
+
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Computernaam</th>
+                <th>Besturingssysteem</th>
+                <th>CPU</th>
+                <th>RAM</th>
+                <th>Agent</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var device in devices)
+            {
+                <tr>
+                    <td>
+                        <a href="@($"/devices/{Uri.EscapeDataString(device.ComputerName)}")" class="fw-semibold text-decoration-none">
+                            @device.ComputerName
+                        </a>
+                    </td>
+                    <td>
+                        @device.OperatingSystem
+                        <small class="d-block">
+                            @device.WindowsRelease
+                            (@device.OsBuild)
+                        </small>
+                    </td>
+                    <td>
+                        @device.Processors.FirstOrDefault()?.Name
+                    </td>
+                    <td>@device.TotalMemoryGiB.ToString("F1") GiB</td>
+                    <td>@device.AgentVersion</td>
+                    <td>
+                        @if (IsOnline(device))
+                        {
+                            <span class="badge bg-success">Online</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-danger">Offline</span>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<DeviceHeartbeat> devices = [];
+    private bool isLoading = true;
+    private string? errorMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDevicesAsync();
+    }
+
+    private async Task LoadDevicesAsync()
+    {
+        isLoading = true;
+        errorMessage = null;
+
+        try
+        {
+            using var client =
+                HttpClientFactory.CreateClient("NodivraApi");
+
+            devices = await client.GetFromJsonAsync<
+                List<DeviceHeartbeat>>("api/devices") ?? [];
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"API-fout: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static bool IsOnline(DeviceHeartbeat device)
+    {
+        var age = DateTimeOffset.UtcNow - device.TimestampUtc;
+
+        return age >= TimeSpan.Zero &&
+               age < TimeSpan.FromSeconds(90);
+    }
+}

@@ -1,0 +1,269 @@
+﻿@page "/devices/{ComputerName}"
+@using System.Net
+@using System.Net.Http.Json
+@using System.Globalization
+@using Nodivra.Shared
+@inject IHttpClientFactory HttpClientFactory
+
+<PageTitle>NODIVRA - @ComputerName</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <a href="/devices" class="text-decoration-none">
+            ← Terug naar apparaten
+        </a>
+        <h1 class="mt-2">@ComputerName</h1>
+    </div>
+
+    <button class="btn btn-primary"
+            @onclick="LoadDeviceAsync">
+        Vernieuwen
+    </button>
+</div>
+
+@if (isLoading)
+{
+    <p>Computergegevens laden...</p>
+}
+else if (notFound)
+{
+    <div class="alert alert-warning">
+        Computer niet gevonden.
+    </div>
+}
+else if (errorMessage is not null)
+{
+    <div class="alert alert-danger">
+        @errorMessage
+    </div>
+}
+else if (device is not null)
+{
+    <div class="mb-4">
+        @if (IsOnline(device))
+        {
+            <span class="badge bg-success">Online</span>
+        }
+        else
+        {
+            <span class="badge bg-danger">Offline</span>
+        }
+
+        <span class="badge bg-secondary ms-2">
+            Agent @device.AgentVersion
+        </span>
+    </div>
+
+    <div class="row g-3">
+
+        <!-- WINDOWS -->
+        <div class="col-md-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5>Windows</h5>
+                    <hr />
+
+                    <p>
+                        <strong>OS:</strong>
+                        @device.OperatingSystem
+                    </p>
+
+                    <p>
+                        <strong>Release:</strong>
+                        @device.WindowsRelease
+                    </p>
+
+                    <p>
+                        <strong>Build:</strong>
+                        @device.OsBuild
+                    </p>
+
+                    <p>
+                        <strong>Architectuur:</strong>
+                        @device.OsArchitecture
+                    </p>
+
+                    <p>
+                        <strong>Laatste heartbeat:</strong>
+                        @(device.TimestampUtc.ToLocalTime().ToString("dd-MM-yyyy HH:mm:ss"))
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- PROCESSOR -->
+        <div class="col-md-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5>Processor</h5>
+                    <hr />
+
+                    @foreach (var cpu in device.Processors)
+                    {
+                        <p><strong>Model:</strong> @cpu.Name</p>
+                        <p><strong>Cores:</strong> @cpu.Cores</p>
+                        <p><strong>Threads:</strong> @cpu.Threads</p>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- MEMORY -->
+        <div class="col-md-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5>Geheugen</h5>
+                    <hr />
+
+                    <h3>@device.TotalMemoryGiB.ToString("F1") GiB</h3>
+
+                    @foreach (var memory in device.MemoryModules)
+                    {
+                        <div class="border-top pt-2 mt-2">
+                            <strong>@memory.SizeGiB.ToString("F1") GiB</strong>
+                            <p class="mb-1">
+                                Snelheid: @memory.SpeedMHz MHz
+                            </p>
+                            <small>@memory.PartNumber</small>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- GPU -->
+        <div class="col-md-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+                    <h5>Videokaarten</h5>
+                    <hr />
+
+                    @foreach (var gpu in device.Gpus)
+                    {
+                        <div class="mb-3">
+                            <strong>@gpu</strong>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <!-- STORAGE -->
+        <div class="col-12">
+            <div class="card shadow-sm">
+                <div class="card-body">
+                    <h5>Opslag</h5>
+                    <hr />
+
+                    @foreach (var storage in device.StorageDevices)
+                    {
+                        <p>
+                            <strong>@storage.Model</strong>
+                            — @storage.SizeGiB.ToString("F1") GiB
+                        </p>
+                    }
+
+                    @foreach (var volume in device.Volumes)
+                    {
+                        <div class="mt-4">
+                            <div class="d-flex justify-content-between">
+                                <strong>@volume.DriveLetter</strong>
+                                <span>
+                                    @volume.FreeGiB.ToString("F1") GiB vrij
+                                    van @volume.TotalGiB.ToString("F1") GiB
+                                </span>
+                            </div>
+
+                            <div class="progress mt-2">
+                                <div class="progress-bar"
+                                     role="progressbar"
+                                     style="@DiskUsageWidth(volume)"
+                                     aria-valuenow="@DiskUsage(volume)"
+                                     aria-valuemin="0"
+                                     aria-valuemax="100">
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public string ComputerName { get; set; } = "";
+
+    private DeviceHeartbeat? device;
+    private bool isLoading = true;
+    private bool notFound;
+    private string? errorMessage;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadDeviceAsync();
+    }
+
+    private async Task LoadDeviceAsync()
+    {
+        isLoading = true;
+        notFound = false;
+        errorMessage = null;
+        device = null;
+
+        try
+        {
+            using var client =
+                HttpClientFactory.CreateClient("NodivraApi");
+
+            var url = "api/devices/" +
+                Uri.EscapeDataString(ComputerName);
+
+            using var response = await client.GetAsync(url);
+
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                notFound = true;
+                return;
+            }
+
+            response.EnsureSuccessStatusCode();
+
+            device = await response.Content
+                .ReadFromJsonAsync<DeviceHeartbeat>();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Fout bij ophalen: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private static bool IsOnline(DeviceHeartbeat d)
+    {
+        var age = DateTimeOffset.UtcNow - d.TimestampUtc;
+        return age >= TimeSpan.Zero &&
+               age < TimeSpan.FromSeconds(90);
+    }
+
+    private static double DiskUsage(VolumeInfo volume)
+    {
+        if (volume.TotalGiB <= 0)
+            return 0;
+
+        return Math.Clamp(
+            (1 - volume.FreeGiB / volume.TotalGiB) * 100,
+            0, 100);
+    }
+
+    private static string DiskUsageWidth(VolumeInfo volume)
+    {
+        return "width: " +
+            DiskUsage(volume).ToString(
+                "0", CultureInfo.InvariantCulture) + "%";
+    }
+}
