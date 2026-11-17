@@ -42,6 +42,11 @@ public sealed class DeviceExtendedInventory
     // Running processes
     public List<RunningProcessInventory> RunningProcesses
     { get; set; } = [];
+
+    //windows event logs
+    public List<WindowsEventInfo> WindowsEvents { get; set; } = [];
+    public DateTimeOffset? WindowsEventsReadUtc { get; set; }
+    public string WindowsEventsStatus { get; set; } = "NotCollected";
 }
 
 public sealed class AntivirusInventory

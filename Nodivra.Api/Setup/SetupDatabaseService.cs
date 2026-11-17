@@ -57,7 +57,7 @@ public sealed class SetupDatabaseService
     {
         const string checkTableSql = """
             SELECT COUNT(1)
-            FROM sys.tabels
+            FROM sys.tables
             WHERE object_id = OBJECT_ID(N'dbo.NodivraSetupState', N'U');
             """;
 

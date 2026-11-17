@@ -163,6 +163,25 @@
   "Extended.NotChecked": "Niet gecontroleerd",
   "Extended.RestartRequired": "Herstart vereist",
 
+
+  "EventLogs.Title": "Windows Event Logs",
+  "EventLogs.Last24Hours": "Kritieke gebeurtenissen, fouten en waarschuwingen van de laatste 24 uur",
+  "EventLogs.Filter": "Filter op niveau",
+  "EventLogs.All": "Alle niveaus",
+  "EventLogs.Critical": "Kritiek",
+  "EventLogs.Error": "Fout",
+  "EventLogs.Warning": "Waarschuwing",
+  "EventLogs.Count": "Gevonden gebeurtenissen",
+  "EventLogs.LogName": "Logboek",
+  "EventLogs.Source": "Bron",
+  "EventLogs.NoEvents": "Geen gebeurtenissen gevonden voor dit filter.",
+  "EventLogs.NoDescription": "Geen beschrijving beschikbaar.",
+  "EventLogs.Unavailable": "Windows Event Logs konden niet worden uitgelezen.",
+  "EventLogs.NotCollected": "Nog geen Event Log-gegevens ontvangen van de Agent.",
+  "EventLogs.Partial": "Niet alle Windows-logboeken konden worden uitgelezen.",
+  "EventLogs.LastRead": "Laatst uitgelezen",
+
+
   "Setup.DatabaseTitle": "NODIVRA Database-installatie",
   "Setup.DatabaseDescription": "Controleer en initialiseer de bestaande NODIVRA-database.",
   "Setup.ConnectionStatus": "Databaseverbinding",

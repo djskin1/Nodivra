@@ -8,6 +8,24 @@ using Nodivra.Api.Setup;
 var builder = WebApplication.CreateBuilder(args);
 
 // ======================================================
+// DEVELOPMENT DATABASE CONFIGURATION
+// ======================================================
+
+// Tijdelijke configuratie voor de thuiscomputer.
+// Alleen actief op DJSKIN-PC in Development.
+// De zakelijke computer behoudt zijn eigen instellingen.
+
+if (builder.Environment.IsDevelopment() &&
+    Environment.MachineName.Equals(
+        "DJSKIN-PC",
+        StringComparison.OrdinalIgnoreCase))
+{
+    builder.Configuration[
+        "ConnectionStrings:NodivraDatabase"] =
+        @"Server=DJSKIN-PC\SQLEXPRESS;Database=Nodivra;Integrated Security=True;TrustServerCertificate=True;";
+}
+
+// ======================================================
 // DATABASE CONFIGURATION
 // ======================================================
 
@@ -17,8 +35,9 @@ var connectionString =
 // Tijdelijke controle van de SQL-verbinding
 if (!string.IsNullOrWhiteSpace(connectionString))
 {
-    var sql = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(
-        connectionString);
+    var sql =
+        new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(
+            connectionString);
 
     Console.WriteLine(
         $"NODIVRA SQL CHECK | " +
@@ -27,7 +46,7 @@ if (!string.IsNullOrWhiteSpace(connectionString))
         $"Windows Auth: {sql.IntegratedSecurity} | " +
         $"Windows User: {System.Security.Principal.WindowsIdentity.GetCurrent().Name}");
 
-    // Bestaande databaseconfiguratie behouden
+    // Bestaande Entity Framework-configuratie
     builder.Services.AddDbContext<NodivraDbContext>(options =>
     {
         options.UseSqlServer(connectionString);
@@ -38,14 +57,15 @@ else
     Console.WriteLine(
         "NODIVRA SQL CHECK | Connectionstring ontbreekt");
 }
+
 // ======================================================
 // SETUP / WEBINSTALLER SERVICES
 // ======================================================
 
-// Beveiliging van de eerste installatie.
+// Beveiliging van de eerste installatie
 builder.Services.AddSingleton<SetupBootstrapGuard>();
 
-// Databaseverbinding en installatiestatus.
+// Databaseverbinding en installatiestatus
 builder.Services.AddScoped<SetupDatabaseService>();
 
 // ======================================================
@@ -110,10 +130,9 @@ if (app.Environment.IsDevelopment())
 
     // Webinstaller / Setup endpoints
     //
-    // Deze endpoints moeten bereikbaar zijn,
-    // ook als de databaseverbinding nog niet werkt.
+    // Deze endpoints blijven bereikbaar wanneer
+    // de databaseverbinding nog niet werkt.
     //
-    // Routes:
     // GET  /api/setup/status
     // POST /api/setup/initialize
 
@@ -136,7 +155,7 @@ app.MapControllers();
 
 if (app.Environment.IsDevelopment())
 {
-    // Tijdelijke opslag voor onze lokale test.
+    // Tijdelijke opslag voor de lokale ontwikkeling.
     // Wordt later vervangen door SQL Server-opslag.
 
     var devices = new ConcurrentDictionary<
@@ -156,14 +175,13 @@ if (app.Environment.IsDevelopment())
                     "ComputerName is required.");
             }
 
-            // Server bepaalt zelf wanneer data ontvangen is.
+            // Server bepaalt zelf het ontvangsttijdstip.
             var receivedAt = DateTimeOffset.UtcNow;
 
             device.TimestampUtc = receivedAt;
             device.FirstSeenUtc = receivedAt;
 
-            // Het IP-adres dat de API als verbinding ziet.
-            // Dit is niet altijd het publieke IP-adres.
+            // IP-adres dat door de API wordt waargenomen.
             var remoteIp = context.Connection.RemoteIpAddress;
 
             if (remoteIp is not null &&
@@ -174,6 +192,7 @@ if (app.Environment.IsDevelopment())
 
             device.ApiObservedIp = remoteIp?.ToString();
 
+            // Bestaand apparaat bijwerken of toevoegen.
             devices.AddOrUpdate(
                 device.ComputerName,
                 device,

@@ -28,6 +28,8 @@ public static class WindowsExtendedInventoryReader
         ReadRestartStatus(info, logger);
         ReadInstalledApplications(info, logger);
         ReadProcesses(info, logger);
+        WindowsEventLogReader.ReadInto(info, logger);
+
 
         await ReadJoinStatusAsync(
             info, logger, cancellationToken);

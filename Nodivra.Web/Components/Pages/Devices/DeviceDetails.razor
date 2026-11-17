@@ -15,13 +15,22 @@
 <PageTitle>NODIVRA - @ComputerName</PageTitle>
 
 @{
-    // Eén vaste verwijzing gedurende deze render.
-    // Hierdoor wordt een wijziging van het device-veld
-    // tijdens het laden geen NullReferenceException.
     var displayedDevice = device;
+
+    var info = displayedDevice?.Extended
+        ?? new DeviceExtendedInventory();
+
+    var events = (info.WindowsEvents ?? new List<WindowsEventInfo>())
+        .Where(e => selectedEventLevel == "All"
+                    || e.Level == selectedEventLevel)
+        .OrderByDescending(e => e.TimeCreatedUtc)
+        .ToList();
 }
 
+<!-- ================================================== -->
 <!-- HEADER -->
+<!-- ================================================== -->
+
 <div class="nd-page-heading">
     <div>
         <div class="nd-breadcrumb">
@@ -47,6 +56,9 @@
     </button>
 </div>
 
+<!-- ================================================== -->
+<!-- LOADING / ERRORS -->
+<!-- ================================================== -->
 @if (isLoading)
 {
     <div class="nd-panel">
@@ -73,9 +85,11 @@ else if (errorCode is not null)
 }
 else if (displayedDevice is not null)
 {
+    <!-- ================================================== -->
     <!-- DEVICE STATUS -->
-    <div class="nd-device-hero">
+    <!-- ================================================== -->
 
+    <div class="nd-device-hero">
         <div class="nd-device-title">
 
             <div class="nd-device-icon">
@@ -117,12 +131,15 @@ else if (displayedDevice is not null)
         </div>
     </div>
 
-    <!-- WINDOWS & HARDWARE -->
+    <!-- ================================================== -->
+    <!-- WINDOWS & BASIC HARDWARE -->
+    <!-- ================================================== -->
+
     <div class="nd-details-grid">
 
         <!-- WINDOWS -->
-        <section class="nd-panel">
 
+        <section class="nd-panel">
             <h3 class="nd-section-title">
                 @L["Devices.OperatingSystem"]
             </h3>
@@ -130,7 +147,6 @@ else if (displayedDevice is not null)
             <div class="nd-divider"></div>
 
             <dl class="nd-facts">
-
                 <dt>@L["Devices.OperatingSystem"]</dt>
                 <dd>@displayedDevice.OperatingSystem</dd>
 
@@ -148,13 +164,12 @@ else if (displayedDevice is not null)
 
                 <dt>@L["Devices.LastHeartbeat"]</dt>
                 <dd>@FormatDate(displayedDevice.TimestampUtc)</dd>
-
             </dl>
         </section>
 
         <!-- PROCESSOR -->
-        <section class="nd-panel">
 
+        <section class="nd-panel">
             <h3 class="nd-section-title">
                 @L["Devices.Processor"]
             </h3>
@@ -166,7 +181,6 @@ else if (displayedDevice is not null)
                 @foreach (var cpu in displayedDevice.Processors)
                 {
                     <dl class="nd-facts">
-
                         <dt>@L["Devices.Model"]</dt>
                         <dd>@cpu.Name</dd>
 
@@ -175,7 +189,6 @@ else if (displayedDevice is not null)
 
                         <dt>@L["Devices.Threads"]</dt>
                         <dd>@cpu.Threads</dd>
-
                     </dl>
 
                     <div class="nd-divider"></div>
@@ -190,8 +203,8 @@ else if (displayedDevice is not null)
         </section>
 
         <!-- MEMORY -->
-        <section class="nd-panel">
 
+        <section class="nd-panel">
             <h3 class="nd-section-title">
                 @L["Devices.Memory"]
             </h3>
@@ -213,7 +226,6 @@ else if (displayedDevice is not null)
                     <div class="nd-divider"></div>
 
                     <div class="nd-small-line">
-
                         <strong>
                             @FormatNumber(memory.SizeGiB) GiB
                         </strong>
@@ -221,7 +233,6 @@ else if (displayedDevice is not null)
                         <span>
                             @memory.SpeedMHz MHz
                         </span>
-
                     </div>
 
                     <div class="nd-small-line">
@@ -239,8 +250,8 @@ else if (displayedDevice is not null)
         </section>
 
         <!-- GPU -->
-        <section class="nd-panel">
 
+        <section class="nd-panel">
             <h3 class="nd-section-title">
                 @L["Devices.Gpu"]
             </h3>
@@ -266,9 +277,11 @@ else if (displayedDevice is not null)
 
     </div>
 
+    <!-- ================================================== -->
     <!-- STORAGE -->
-    <section class="nd-panel mt-4">
+    <!-- ================================================== -->
 
+    <section class="nd-panel mt-4">
         <h3 class="nd-section-title">
             @L["Devices.Storage"]
         </h3>
@@ -281,13 +294,11 @@ else if (displayedDevice is not null)
             @foreach (var storage in displayedDevice.StorageDevices)
             {
                 <div class="nd-small-line">
-
                     <strong>@storage.Model</strong>
 
                     <span>
                         @FormatNumber(storage.SizeGiB) GiB
                     </span>
-
                 </div>
             }
         }
@@ -306,7 +317,6 @@ else if (displayedDevice is not null)
                 <div class="mt-4">
 
                     <div class="nd-volume-heading">
-
                         <strong>@volume.DriveLetter</strong>
 
                         <span class="nd-muted">
@@ -315,7 +325,6 @@ else if (displayedDevice is not null)
                             /
                             @FormatNumber(volume.TotalGiB) GiB
                         </span>
-
                     </div>
 
                     <div class="nd-progress"
@@ -326,26 +335,468 @@ else if (displayedDevice is not null)
                          aria-valuemax="100">
 
                         <span style="@DiskUsageWidth(volume)"></span>
-
                     </div>
 
                     <div class="nd-stat-bottom">
-
                         <span>@L["Devices.DiskUsage"]</span>
 
                         <strong>
                             @FormatNumber(DiskUsage(volume))%
                         </strong>
-
                     </div>
 
                 </div>
             }
         }
-
     </section>
 
-    <ExtendedDeviceDetails Data="displayedDevice" />
+    <!-- ================================================== -->
+    <!-- EXTENDED DEVICE INFORMATION -->
+    <!-- ================================================== -->
+
+    <div class="nd-details-grid mt-4">
+
+        <!-- USER AND DOMAIN -->
+
+        <section class="nd-panel">
+            <h3 class="nd-section-title">
+                @L["Extended.Identity"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            <dl class="nd-facts">
+                <dt>@L["Extended.LastUser"]</dt>
+                <dd>@Value(info.LastSignedInUser)</dd>
+
+                <dt>@L["Extended.LastLogon"]</dt>
+                <dd>@FormatOptionalDate(info.LastInteractiveLogonUtc)</dd>
+
+                <dt>@L["Extended.JoinType"]</dt>
+                <dd>
+                    <span class="nd-chip">
+                        @JoinName(info.JoinType)
+                    </span>
+                </dd>
+
+                <dt>@L["Extended.Domain"]</dt>
+                <dd>@Value(info.DomainName)</dd>
+            </dl>
+        </section>
+
+        <!-- HARDWARE DETAILS -->
+
+        <section class="nd-panel">
+            <h3 class="nd-section-title">
+                @L["Extended.Hardware"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            <dl class="nd-facts">
+                <dt>@L["Extended.Manufacturer"]</dt>
+                <dd>@Value(info.Manufacturer)</dd>
+
+                <dt>@L["Extended.Model"]</dt>
+                <dd>@Value(info.Model)</dd>
+
+                <dt>@L["Extended.SerialNumber"]</dt>
+                <dd>@Value(info.SerialNumber)</dd>
+
+                <dt>@L["Extended.MotherboardManufacturer"]</dt>
+                <dd>@Value(info.MotherboardManufacturer)</dd>
+
+                <dt>@L["Extended.MotherboardModel"]</dt>
+                <dd>@Value(info.MotherboardModel)</dd>
+
+                <dt>@L["Extended.BiosName"]</dt>
+                <dd>@Value(info.BiosName)</dd>
+
+                <dt>@L["Extended.BiosVersion"]</dt>
+                <dd>@Value(info.BiosVersion)</dd>
+            </dl>
+        </section>
+
+        <!-- NETWORK -->
+
+        <section class="nd-panel">
+            <h3 class="nd-section-title">
+                @L["Extended.Network"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            <dl class="nd-facts">
+
+                <dt>@L["Extended.InternalIp"]</dt>
+                <dd>
+                    @if (info.InternalIpv4Addresses is { Count: > 0 })
+                    {
+                        @foreach (var ip in info.InternalIpv4Addresses)
+                        {
+                            <div>@ip</div>
+                        }
+                    }
+                    else
+                    {
+                        @L["Extended.Unknown"]
+                    }
+                </dd>
+
+                <dt>@L["Extended.ApiObservedIp"]</dt>
+                <dd>@Value(displayedDevice.ApiObservedIp)</dd>
+
+                <dt>@L["Extended.ExternalIp"]</dt>
+                <dd>@L["Extended.NotChecked"]</dd>
+            </dl>
+        </section>
+
+        <!-- SYSTEM / BOOT -->
+
+        <section class="nd-panel">
+            <h3 class="nd-section-title">
+                @L["Extended.SystemStatus"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            <dl class="nd-facts">
+                <dt>@L["Extended.FirstSeen"]</dt>
+                <dd>@FormatOptionalDate(displayedDevice.FirstSeenUtc)</dd>
+
+                <dt>@L["Extended.LastBoot"]</dt>
+                <dd>@FormatOptionalDate(info.LastBootUtc)</dd>
+
+                <dt>@L["Extended.RebootRequired"]</dt>
+                <dd>@BooleanText(info.RebootRequired)</dd>
+
+                <dt>@L["Extended.PatchStatus"]</dt>
+                <dd>@UpdateText(info.PatchStatus)</dd>
+
+                <dt>@L["Extended.SoftwareStatus"]</dt>
+                <dd>@UpdateText(info.SoftwareStatus)</dd>
+            </dl>
+        </section>
+
+        <!-- ANTIVIRUS -->
+
+        <section class="nd-panel">
+            <h3 class="nd-section-title">
+                @L["Extended.Antivirus"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            <dl class="nd-facts">
+
+                <dt>@L["Extended.AntivirusProducts"]</dt>
+                <dd>
+                    @if (info.Antivirus?.Products is { Count: > 0 })
+                    {
+                        @string.Join(", ", info.Antivirus.Products)
+                    }
+                    else
+                    {
+                        @L["Extended.Unknown"]
+                    }
+                </dd>
+
+                <dt>@L["Extended.DefenderEnabled"]</dt>
+                <dd>
+                    @BooleanText(info.Antivirus?.DefenderEnabled)
+                </dd>
+
+                <dt>@L["Extended.RealtimeProtection"]</dt>
+                <dd>
+                    @BooleanText(
+                        info.Antivirus?.DefenderRealtimeProtection)
+                </dd>
+
+                <dt>@L["Extended.SignatureVersion"]</dt>
+                <dd>
+                    @Value(info.Antivirus?.DefenderSignatureVersion)
+                </dd>
+
+                <dt>@L["Extended.SignatureAge"]</dt>
+                <dd>
+                    @if (info.Antivirus?.DefenderSignatureAgeDays is int age)
+                    {
+                        <span>
+                            @age @L["Extended.Days"]
+                        </span>
+                    }
+                    else
+                    {
+                        @L["Extended.Unknown"]
+                    }
+                </dd>
+            </dl>
+        </section>
+
+        <!-- FIREWALL -->
+
+        <section class="nd-panel">
+            <h3 class="nd-section-title">
+                @L["Extended.Firewall"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            @if (info.FirewallProfiles is not { Count: > 0 })
+            {
+                <p class="nd-muted">
+                    @L["Extended.Unknown"]
+                </p>
+            }
+            else
+            {
+                <dl class="nd-facts">
+                    @foreach (var profile in info.FirewallProfiles)
+                    {
+                        <dt>@profile.Name</dt>
+                        <dd>@BooleanText(profile.Enabled)</dd>
+                    }
+                </dl>
+            }
+        </section>
+
+    </div>
+
+    <!-- ================================================== -->
+    <!-- INSTALLED APPLICATIONS -->
+    <!-- ================================================== -->
+
+    <details class="nd-panel mt-4">
+
+        <summary class="nd-section-title">
+            @L["Extended.InstalledApps"]
+            (@(info.InstalledApplications?.Count ?? 0))
+        </summary>
+
+        <div class="nd-divider"></div>
+
+        <div class="nd-table-wrap">
+            <table class="nd-table">
+                <thead>
+                    <tr>
+                        <th>@L["Extended.AppName"]</th>
+                        <th>@L["Extended.Version"]</th>
+                        <th>@L["Extended.Publisher"]</th>
+                        <th>@L["Extended.UpdateStatus"]</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (info.InstalledApplications is not null)
+                    {
+                        @foreach (var app in info.InstalledApplications)
+                        {
+                            <tr>
+                                <td>@app.Name</td>
+                                <td>@Value(app.Version)</td>
+                                <td>@Value(app.Publisher)</td>
+                                <td>@UpdateText(app.UpdateStatus)</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+    </details>
+
+    <!-- ================================================== -->
+    <!-- RUNNING PROCESSES -->
+    <!-- ================================================== -->
+
+    <details class="nd-panel mt-4">
+
+        <summary class="nd-section-title">
+            @L["Extended.Processes"]
+            (@(info.RunningProcesses?.Count ?? 0))
+        </summary>
+
+        <div class="nd-divider"></div>
+
+        <div class="nd-table-wrap">
+            <table class="nd-table">
+                <thead>
+                    <tr>
+                        <th>@L["Extended.ProcessName"]</th>
+                        <th>PID</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @if (info.RunningProcesses is not null)
+                    {
+                        @foreach (var process in info.RunningProcesses)
+                        {
+                            <tr>
+                                <td>@process.Name</td>
+                                <td>@process.ProcessId</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+    </details>
+
+    <!-- ================================================== -->
+    <!-- WINDOWS EVENT LOGS -->
+    <!-- ================================================== -->
+
+    <section class="nd-panel mt-4">
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
+
+            <div>
+                <h3 class="nd-section-title">
+                    @L["EventLogs.Title"]
+                </h3>
+
+                <p class="nd-muted">
+                    @L["EventLogs.Last24Hours"]
+                </p>
+            </div>
+
+            <!-- EVENT LEVEL FILTER -->
+
+            <div>
+                <label class="form-label"
+                       for="nodivra-event-level">
+                    @L["EventLogs.Filter"]
+                </label>
+
+                <select id="nodivra-event-level"
+                        class="form-select form-select-sm"
+                        @bind="selectedEventLevel">
+
+                    <option value="All">
+                        @L["EventLogs.All"]
+                    </option>
+
+                    <option value="Critical">
+                        @L["EventLogs.Critical"]
+                    </option>
+
+                    <option value="Error">
+                        @L["EventLogs.Error"]
+                    </option>
+
+                    <option value="Warning">
+                        @L["EventLogs.Warning"]
+                    </option>
+
+                </select>
+            </div>
+        </div>
+
+        <div class="nd-divider"></div>
+
+        @if (info.WindowsEventsStatus == "Unavailable")
+        {
+            <p class="nd-muted">
+                @L["EventLogs.Unavailable"]
+            </p>
+        }
+        else if (info.WindowsEventsStatus == "NotCollected")
+        {
+            <p class="nd-muted">
+                @L["EventLogs.NotCollected"]
+            </p>
+        }
+        else
+        {
+            @if (info.WindowsEventsStatus == "Partial")
+            {
+                <div class="alert alert-warning" role="alert">
+                    @L["EventLogs.Partial"]
+                </div>
+            }
+
+            <p class="nd-muted">
+                @L["EventLogs.Count"]: @events.Count
+            </p>
+
+            @if (events.Count == 0)
+            {
+                <p class="nd-muted">
+                    @L["EventLogs.NoEvents"]
+                </p>
+            }
+            else
+            {
+                @foreach (var entry in events)
+                {
+                    <details class="border rounded p-3 mb-2">
+
+                        <summary>
+                            <span class="@(entry.Level == "Warning"
+                                  ? "badge bg-warning text-dark"
+                                  : "badge bg-danger")">
+
+                                @EventLevelText(entry.Level)
+
+                            </span>
+
+                            <strong class="ms-2">
+                                @entry.Source
+                            </strong>
+
+                            <span class="nd-muted ms-2">
+                                Event ID: @entry.EventId
+                            </span>
+
+                            <span class="nd-muted ms-2">
+                                @FormatEventDate(entry.TimeCreatedUtc)
+                            </span>
+                        </summary>
+
+                        <!-- EVENT DETAILS -->
+
+                        <div class="mt-3">
+
+                            <dl class="nd-facts">
+                                <dt>@L["EventLogs.LogName"]</dt>
+                                <dd>@entry.LogName</dd>
+
+                                <dt>@L["EventLogs.Source"]</dt>
+                                <dd>@entry.Source</dd>
+
+                                <dt>Event ID</dt>
+                                <dd>@entry.EventId</dd>
+
+                                <dt>Record ID</dt>
+                                <dd>@entry.RecordId</dd>
+                            </dl>
+
+                            <div class="nd-divider"></div>
+
+                            <div style="white-space: pre-wrap; overflow-wrap: anywhere;">
+                                @(string.IsNullOrWhiteSpace(entry.Message)
+                                    ? L["EventLogs.NoDescription"]
+                                    : entry.Message)
+                            </div>
+
+                        </div>
+
+                    </details>
+                }
+            }
+        }
+
+        @if (info.WindowsEventsReadUtc is DateTimeOffset readUtc)
+        {
+            <p class="nd-muted mt-3">
+                @L["EventLogs.LastRead"]:
+                @FormatDate(readUtc)
+            </p>
+        }
+
+    </section>
 }
 else
 {
@@ -357,6 +808,11 @@ else
 }
 
 @code {
+
+    // ==================================================
+    // PARAMETERS / STATE
+    // ==================================================
+
     [Parameter]
     public string ComputerName { get; set; } = "";
 
@@ -364,9 +820,15 @@ else
 
     private bool isLoading = true;
     private bool notFound;
+
     private string? errorCode;
 
+    // Windows Event Log filter
+    private string selectedEventLevel = "All";
+
+    // ==================================================
     // INITIALIZATION
+    // ==================================================
 
     protected override void OnInitialized()
     {
@@ -378,7 +840,9 @@ else
         await LoadDeviceAsync();
     }
 
-    // LANGUAGE
+    // ==================================================
+    // LANGUAGE CHANGES
+    // ==================================================
 
     private void RefreshLanguage()
     {
@@ -390,7 +854,9 @@ else
         L.Changed -= RefreshLanguage;
     }
 
+    // ==================================================
     // API COMMUNICATION
+    // ==================================================
 
     private async Task LoadDeviceAsync()
     {
@@ -482,7 +948,9 @@ else
         }
     }
 
-    // ONLINE / OFFLINE STATUS
+    // ==================================================
+    // ONLINE / OFFLINE
+    // ==================================================
 
     private static bool IsOnline(DeviceHeartbeat d)
     {
@@ -492,7 +960,9 @@ else
                age < TimeSpan.FromSeconds(90);
     }
 
-    // FORMATTING
+    // ==================================================
+    // LOCALIZATION / FORMATTING
+    // ==================================================
 
     private CultureInfo CurrentCulture =>
         CultureInfo.GetCultureInfo(L.Language);
@@ -503,12 +973,96 @@ else
             .ToString("g", CurrentCulture);
     }
 
+    private string FormatOptionalDate(DateTimeOffset? value)
+    {
+        return value.HasValue
+            ? FormatDate(value.Value)
+            : L["Extended.Unknown"];
+    }
+
     private string FormatNumber(double value)
     {
         return value.ToString("N1", CurrentCulture);
     }
 
+    private string Value(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? L["Extended.Unknown"]
+            : value;
+    }
+
+    private string BooleanText(bool? value)
+    {
+        return value switch
+        {
+            true => L["Extended.Yes"],
+            false => L["Extended.No"],
+            _ => L["Extended.Unknown"]
+        };
+    }
+
+    private string JoinName(string? value)
+    {
+        return value switch
+        {
+            "Local" =>
+                L["Extended.Local"],
+
+            "DomainJoined" =>
+                L["Extended.DomainJoined"],
+
+            "EntraJoined" =>
+                L["Extended.EntraJoined"],
+
+            "HybridJoined" =>
+                L["Extended.HybridJoined"],
+
+            _ =>
+                L["Extended.Unknown"]
+        };
+    }
+
+    private string UpdateText(string? value)
+    {
+        return value switch
+        {
+            "NotChecked" =>
+                L["Extended.NotChecked"],
+
+            "RestartRequired" =>
+                L["Extended.RestartRequired"],
+
+            _ =>
+                L["Extended.Unknown"]
+        };
+    }
+
+    // ==================================================
+    // EVENT LOG FORMATTING
+    // ==================================================
+
+    private string EventLevelText(string level)
+    {
+        return level switch
+        {
+            "Critical" => L["EventLogs.Critical"],
+            "Error" => L["EventLogs.Error"],
+            "Warning" => L["EventLogs.Warning"],
+            _ => level
+        };
+    }
+
+    private string FormatEventDate(DateTimeOffset? value)
+    {
+        return value.HasValue
+            ? FormatDate(value.Value)
+            : "-";
+    }
+
+    // ==================================================
     // DISK USAGE
+    // ==================================================
 
     private static double DiskUsage(VolumeInfo volume)
     {
