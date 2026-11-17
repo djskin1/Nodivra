@@ -14,14 +14,30 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString =
     builder.Configuration.GetConnectionString("NodivraDatabase");
 
+// Tijdelijke controle van de SQL-verbinding
 if (!string.IsNullOrWhiteSpace(connectionString))
 {
+    var sql = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(
+        connectionString);
+
+    Console.WriteLine(
+        $"NODIVRA SQL CHECK | " +
+        $"Server: {sql.DataSource} | " +
+        $"Database: {sql.InitialCatalog} | " +
+        $"Windows Auth: {sql.IntegratedSecurity} | " +
+        $"Windows User: {System.Security.Principal.WindowsIdentity.GetCurrent().Name}");
+
+    // Bestaande databaseconfiguratie behouden
     builder.Services.AddDbContext<NodivraDbContext>(options =>
     {
         options.UseSqlServer(connectionString);
     });
 }
-
+else
+{
+    Console.WriteLine(
+        "NODIVRA SQL CHECK | Connectionstring ontbreekt");
+}
 // ======================================================
 // SETUP / WEBINSTALLER SERVICES
 // ======================================================
