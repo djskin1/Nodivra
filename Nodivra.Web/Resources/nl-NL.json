@@ -161,6 +161,26 @@
   "Extended.No": "Nee",
   "Extended.Unknown": "Onbekend",
   "Extended.NotChecked": "Niet gecontroleerd",
-  "Extended.RestartRequired": "Herstart vereist"
+  "Extended.RestartRequired": "Herstart vereist",
+
+  "Setup.DatabaseTitle": "NODIVRA Database-installatie",
+  "Setup.DatabaseDescription": "Controleer en initialiseer de bestaande NODIVRA-database.",
+  "Setup.ConnectionStatus": "Databaseverbinding",
+  "Setup.DatabaseConnection": "SQL Server",
+  "Setup.Connected": "Verbonden",
+  "Setup.Disconnected": "Niet verbonden",
+  "Setup.Initialization": "Installatiestatus",
+  "Setup.Initialized": "Geïnitialiseerd",
+  "Setup.NotInitialized": "Nog niet geïnitialiseerd",
+  "Setup.Loading": "Database controleren...",
+  "Setup.Refresh": "Opnieuw controleren",
+  "Setup.InitializeTitle": "Database initialiseren",
+  "Setup.InitializeDescription": "Beveilig de eerste installatie met de bootstrap-token.",
+  "Setup.BootstrapToken": "Bootstrap-token",
+  "Setup.InitializeButton": "Database initialiseren",
+  "Setup.InvalidToken": "De bootstrap-token is ongeldig.",
+  "Setup.RequestFailed": "De database-installatie kon niet worden uitgevoerd. Controleer de API-logboeken.",
+  "Setup.Success": "Database succesvol geïnitialiseerd."
+
 
 }

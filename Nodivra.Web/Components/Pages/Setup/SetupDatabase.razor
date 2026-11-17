@@ -1,0 +1,237 @@
+﻿@page "/setup/database"
+
+@using System.Net
+@using System.Net.Http.Json
+@using Nodivra.Shared
+@using Nodivra.Web.Localization
+@using static Microsoft.AspNetCore.Components.Web.RenderMode
+
+@rendermode InteractiveServer
+
+@inject IHttpClientFactory HttpClientFactory
+@inject UiText L
+
+<PageTitle>NODIVRA - Database Setup</PageTitle>
+
+<div class="nd-page-heading">
+    <div>
+        <h1 class="nd-page-title">
+            @L["Setup.DatabaseTitle"]
+        </h1>
+
+        <p class="nd-page-subtitle">
+            @L["Setup.DatabaseDescription"]
+        </p>
+    </div>
+</div>
+
+<section class="nd-panel">
+
+    <h3 class="nd-section-title">
+        @L["Setup.ConnectionStatus"]
+    </h3>
+
+    <div class="nd-divider"></div>
+
+    @if (isBusy && status is null)
+    {
+        <p>@L["Setup.Loading"]</p>
+    }
+    else if (status is not null)
+    {
+        <dl class="nd-facts">
+            <dt>@L["Setup.DatabaseConnection"]</dt>
+            <dd>
+                @if (status.DatabaseConnected)
+                {
+                    <span class="nd-chip nd-chip-success">
+                        @L["Setup.Connected"]
+                    </span>
+                }
+                else
+                {
+                    <span class="nd-chip nd-chip-danger">
+                        @L["Setup.Disconnected"]
+                    </span>
+                }
+            </dd>
+
+            <dt>@L["Setup.Initialization"]</dt>
+            <dd>
+                @if (status.DatabaseInitialized)
+                {
+                    <span class="nd-chip nd-chip-success">
+                        @L["Setup.Initialized"]
+                    </span>
+                }
+                else
+                {
+                    <span class="nd-chip">
+                        @L["Setup.NotInitialized"]
+                    </span>
+                }
+            </dd>
+        </dl>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger mt-3" role="alert">
+            @errorMessage
+        </div>
+    }
+
+    @if (successMessage)
+    {
+        <div class="alert alert-success mt-3" role="status">
+            @L["Setup.Success"]
+        </div>
+    }
+
+    <div class="mt-3">
+        <button type="button"
+                class="nd-btn"
+                disabled="@isBusy"
+                @onclick="LoadStatusAsync">
+            @L["Setup.Refresh"]
+        </button>
+    </div>
+
+</section>
+
+@if (status is
+    {
+        DatabaseConnected: true,
+        DatabaseInitialized: false
+    })
+{
+    <section class="nd-panel mt-4">
+
+        <h3 class="nd-section-title">
+            @L["Setup.InitializeTitle"]
+        </h3>
+
+        <div class="nd-divider"></div>
+
+        <p class="nd-muted">
+            @L["Setup.InitializeDescription"]
+        </p>
+
+        <div class="mb-3">
+            <label class="form-label"
+                   for="nodivra-bootstrap-token">
+                @L["Setup.BootstrapToken"]
+            </label>
+
+            <input id="nodivra-bootstrap-token"
+                   class="form-control"
+                   type="password"
+                   autocomplete="off"
+                   @bind="bootstrapToken" />
+        </div>
+
+        <button type="button"
+                class="nd-btn"
+                disabled="@(isBusy ||
+                            string.IsNullOrWhiteSpace(bootstrapToken))"
+                @onclick="InitializeDatabaseAsync">
+            @L["Setup.InitializeButton"]
+        </button>
+
+    </section>
+}
+
+@code {
+    private SetupDatabaseStatus? status;
+
+    private string bootstrapToken = "";
+    private string? errorMessage;
+
+    private bool isBusy;
+    private bool successMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadStatusAsync();
+    }
+
+    private async Task LoadStatusAsync()
+    {
+        isBusy = true;
+        errorMessage = null;
+
+        try
+        {
+            using var client =
+                HttpClientFactory.CreateClient("NodivraApi");
+
+            status = await client
+                .GetFromJsonAsync<SetupDatabaseStatus>(
+                    "api/setup/status");
+
+            if (status is null)
+                errorMessage = L["Setup.RequestFailed"];
+        }
+        catch (Exception)
+        {
+            status = null;
+            errorMessage = L["Setup.RequestFailed"];
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task InitializeDatabaseAsync()
+    {
+        isBusy = true;
+        errorMessage = null;
+        successMessage = false;
+
+        try
+        {
+            using var client =
+                HttpClientFactory.CreateClient("NodivraApi");
+
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                "api/setup/initialize");
+
+            request.Headers.TryAddWithoutValidation(
+                "X-Nodivra-Setup-Token",
+                bootstrapToken);
+
+            using var response = await client.SendAsync(
+                request);
+
+            if (response.StatusCode ==
+                HttpStatusCode.Unauthorized)
+            {
+                errorMessage = L["Setup.InvalidToken"];
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                errorMessage = L["Setup.RequestFailed"];
+                return;
+            }
+
+            status = await response.Content
+                .ReadFromJsonAsync<SetupDatabaseStatus>();
+
+            successMessage =
+                status?.DatabaseInitialized == true;
+        }
+        catch (Exception)
+        {
+            errorMessage = L["Setup.RequestFailed"];
+        }
+        finally
+        {
+            bootstrapToken = "";
+            isBusy = false;
+        }
+    }
+}

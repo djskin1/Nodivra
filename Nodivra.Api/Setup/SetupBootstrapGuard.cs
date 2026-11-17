@@ -34,9 +34,21 @@ public sealed class SetupBootstrapGuard
         }
     }
 
+    // Controleert of een geldige bootstrap-token
+    // is ingesteld in de configuratie.
+    public bool IsConfigured =>
+        _expectedToken is { Length: 32 };
+
+    // Gebruikt door SetupEndpoints.cs
+    public bool IsValid(string? suppliedToken)
+    {
+        return Validate(suppliedToken);
+    }
+
+    // Controleert de aangeleverde bootstrap-token.
     public bool Validate(string? suppliedToken)
     {
-        if (_expectedToken is null ||
+        if (!IsConfigured ||
             string.IsNullOrWhiteSpace(suppliedToken))
         {
             return false;
@@ -53,7 +65,7 @@ public sealed class SetupBootstrapGuard
             }
 
             return CryptographicOperations.FixedTimeEquals(
-                _expectedToken,
+                _expectedToken!,
                 suppliedBytes);
         }
         catch (FormatException)

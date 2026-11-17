@@ -161,5 +161,25 @@
   "Extended.No": "No",
   "Extended.Unknown": "Unknown",
   "Extended.NotChecked": "Not checked",
-  "Extended.RestartRequired": "Restart required"
+  "Extended.RestartRequired": "Restart required",
+
+  "Setup.DatabaseTitle": "NODIVRA Database Setup",
+  "Setup.DatabaseDescription": "Check and initialize the existing NODIVRA database.",
+  "Setup.ConnectionStatus": "Database connection",
+  "Setup.DatabaseConnection": "SQL Server",
+  "Setup.Connected": "Connected",
+  "Setup.Disconnected": "Disconnected",
+  "Setup.Initialization": "Installation status",
+  "Setup.Initialized": "Initialized",
+  "Setup.NotInitialized": "Not initialized",
+  "Setup.Loading": "Checking database...",
+  "Setup.Refresh": "Check again",
+  "Setup.InitializeTitle": "Initialize database",
+  "Setup.InitializeDescription": "Protect the first installation using the bootstrap token.",
+  "Setup.BootstrapToken": "Bootstrap token",
+  "Setup.InitializeButton": "Initialize database",
+  "Setup.InvalidToken": "The bootstrap token is invalid.",
+  "Setup.RequestFailed": "Database setup failed. Check the API logs.",
+  "Setup.Success": "Database initialized successfully."
+
 }
