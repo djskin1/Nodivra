@@ -1,3 +1,8 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.EntityFrameworkCore;
+using Nodivra.Infrastructure.Data;
+using Nodivra.Infrastructure.Security;
+using Nodivra.Web.Security;
 using Nodivra.Web.Components;
 using Nodivra.Web.Localization;
 
@@ -22,7 +27,78 @@ builder.Services.AddHttpClient("NodivraApi", client =>
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 
+
+// ======================================================
+// NODIVRA WEB DATABASE
+// ======================================================
+
+var nodivraConnection =
+    builder.Configuration.GetConnectionString(
+        "NodivraDatabase");
+
+if (string.IsNullOrWhiteSpace(nodivraConnection) &&
+    builder.Environment.IsDevelopment())
+{
+    nodivraConnection =
+        Environment.MachineName.Equals(
+            "DJSKIN-PC",
+            StringComparison.OrdinalIgnoreCase)
+        ? @"Server=DJSKIN-PC\SQLEXPRESS;Database=Nodivra;Integrated Security=True;TrustServerCertificate=True;"
+        : @"Server=(localdb)\MSSQLLocalDB;Database=Nodivra;Integrated Security=True;TrustServerCertificate=True;";
+}
+
+if (string.IsNullOrWhiteSpace(nodivraConnection))
+{
+    throw new InvalidOperationException(
+        "NODIVRA database connection string is missing.");
+}
+
+builder.Services.AddDbContext<NodivraDbContext>(
+    options => options.UseSqlServer(nodivraConnection));
+
+// ======================================================
+// AUTHENTICATION
+// ======================================================
+
+builder.Services
+    .AddAuthentication(NodivraAuthEndpoints.Scheme)
+    .AddCookie(NodivraAuthEndpoints.Scheme, options =>
+    {
+        options.Cookie.Name = ".Nodivra.Auth";
+        options.Cookie.HttpOnly = true;
+
+        options.Cookie.SecurePolicy =
+            CookieSecurePolicy.Always;
+
+        options.Cookie.SameSite =
+            SameSiteMode.Lax;
+
+        options.LoginPath = "/login";
+        options.AccessDeniedPath = "/login";
+
+        options.ExpireTimeSpan =
+            TimeSpan.FromHours(8);
+
+        options.SlidingExpiration = false;
+    });
+
+// ======================================================
+// ROLE AND PERMISSION AUTHORIZATION
+// ======================================================
+
+builder.Services.AddNodivraPermissions();
+
+builder.Services.AddCascadingAuthenticationState();
+
+builder.Services.AddScoped<NodivraApiClient>();
+
+
 var app = builder.Build();
+
+
+app.UseAuthentication();
+app.UseAuthorization();
+
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -39,5 +115,24 @@ app.UseAntiforgery();
 app.MapStaticAssets();
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();
+
+
+app.MapNodivraAuth();
+
+try
+{
+    await NodivraAuthEndpoints
+        .BootstrapAdministratorAsync(
+            app.Services,
+            app.Configuration,
+            app.Logger);
+}
+catch (Exception ex)
+{
+    app.Logger.LogError(
+        ex,
+        "NODIVRA Administrator bootstrap failed.");
+}
+
 
 app.Run();

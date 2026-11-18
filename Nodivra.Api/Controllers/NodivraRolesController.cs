@@ -2,6 +2,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authorization;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Infrastructure.Entities;
 using Nodivra.Infrastructure.Security;
@@ -10,6 +11,7 @@ namespace Nodivra.Api.Controllers;
 
 [ApiController]
 [Route("api/security/roles")]
+[Authorize(Policy = "roles.manage")]
 public sealed class NodivraRolesController : ControllerBase
 {
     private readonly NodivraDbContext _database;

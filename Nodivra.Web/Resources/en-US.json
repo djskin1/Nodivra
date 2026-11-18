@@ -17,6 +17,8 @@
   "App.DarkMode": "Dark mode",
   "App.LightMode": "Light mode",
 
+  "Dashboard.TotalDevices": "Total devices",
+
   "Language.Dutch": "Dutch",
   "Language.English": "English",
 
@@ -94,6 +96,13 @@
   "Devices.DeleteConfirm": "Are you sure you want to permanently remove this device from NODIVRA:",
   "Devices.Cancel": "Cancel",
   "Devices.DeleteFailed": "The device could not be deleted.",
+  "Devices.Title": "Devices",
+  "Devices.Description": "Overview of registered Windows computers and servers.",
+  "Devices.Error.Load": "Unable to load devices. Check the connection to the API.",
+  "Devices.CPU": "Processor",
+  "Devices.RAM": "Memory",
+  "Devices.Agent": "Agent",
+  "Devices.Name": "Computer name",
 
   "Errors.DEVICE_NOT_FOUND": "The requested device was not found.",
   "Errors.API_UNAVAILABLE": "The NODIVRA API is currently unavailable.",
@@ -312,6 +321,13 @@
   "Roles.Permission.m365.manage": "Manage Microsoft 365",
   "Roles.Permission.security.audit.view": "View security and audit",
   "Roles.Permission.systemversions.view": "View system versions",
+  "Roles.Preview.Title": "Menu preview by role",
+  "Roles.Preview.Description": "Check which menu sections the selected role can view based on its saved permissions.",
+  "Roles.Preview.SavedOnly": "This preview shows only the permissions currently saved in SQL Server.",
+  "Roles.Preview.NoPages": "This role has no access to menu pages.",
+  "Roles.Preview.SavedRightsCount": "Saved permissions",
+  "Roles.Preview.PagesCount": "Accessible menu pages",
+  "Roles.Preview.UnsavedChanges": "There are unsaved changes. The menu preview continues to show the saved permissions.",
 
   "Common.Refresh": "Refresh"
 }

@@ -32,6 +32,13 @@ public sealed class NodivraDbContext : DbContext
     public DbSet<RolePermissionRecord> RolePermissions =>
         Set<RolePermissionRecord>();
 
+    //===================================================
+    // users
+    //===================================================
+    public DbSet<NodivraUserRecord> Users => Set<NodivraUserRecord>();
+
+    public DbSet<NodivraUserRoleRecord> UserRoles => Set<NodivraUserRoleRecord>();
+
     // ==================================================
     // DATABASE MODEL CONFIGURATION
     // ==================================================

@@ -1,67 +1,179 @@
-﻿
-@using Nodivra.Web.Localization
+﻿@using Nodivra.Web.Localization
+@using Nodivra.Infrastructure.Security
 @using Microsoft.AspNetCore.Components.Routing
+@using Microsoft.AspNetCore.Components.Authorization
+
 @inject UiText L
+@inject AuthenticationStateProvider Authentication
+@inject NodivraAccessService Access
+@inject NavigationManager Navigation
+@inject ILogger<NavMenu> Logger
+
 @implements IDisposable
 
-<nav class="nd-nav" aria-label="@(L["App.Navigation"])">
+<nav class="nd-nav"
+     aria-label="@(L["App.Navigation"])">
 
-    <NavLink href="/dashboard"
-             Match="NavLinkMatch.All"
-             class="nd-nav-link">
-        <NavIcon Name="dashboard" />
-        <span>@L["Nav.Dashboard"]</span>
-    </NavLink>
+    @if (grantedAccess.Allows("pages.dashboard.view"))
+    {
+        <NavLink href="/dashboard"
+                 Match="NavLinkMatch.All"
+                 class="nd-nav-link">
+            <NavIcon Name="dashboard" />
+            <span>@L["Nav.Dashboard"]</span>
+        </NavLink>
+    }
 
     @foreach (var group in MenuGroups)
     {
-        <details class="nd-nav-group" open="@group.Expanded">
-            <summary>
-                <NavIcon Name="@group.Icon" />
-                <span>@L[group.Key]</span>
-                <NavIcon Name="chevron" Class="nd-chevron" />
-            </summary>
+        var visibleItems = group.Items
+            .Where(CanView)
+            .ToArray();
 
-            <div class="nd-subnav">
-                @foreach (var item in group.Items)
-                {
-                    @if (item.Children is { Length: > 0 })
-                    {
-                        <details class="nd-nav-subgroup">
-                            <summary>
-                                <span>@L[item.Key]</span>
-                                <NavIcon Name="chevron"
-                                         Class="nd-chevron" />
-                            </summary>
+        @if (visibleItems.Length > 0)
+        {
+            <details class="nd-nav-group"
+                     open="@group.Expanded">
 
-                            <div class="nd-subsubnav">
-                                @foreach (var child in item.Children)
-                                {
-                                    <NavLink href="@child.Url"
-                                             Match="NavLinkMatch.All">
-                                        @L[child.Key]
-                                    </NavLink>
-                                }
-                            </div>
-                        </details>
-                    }
-                    else
+                <summary>
+                    <NavIcon Name="@group.Icon" />
+                    <span>@L[group.Key]</span>
+                    <NavIcon Name="chevron"
+                             Class="nd-chevron" />
+                </summary>
+
+                <div class="nd-subnav">
+
+                    @foreach (var item in visibleItems)
                     {
-                        <NavLink href="@item.Url"
-                                 Match="NavLinkMatch.All">
-                            @L[item.Key]
-                        </NavLink>
+                        @if (item.Children is { Length: > 0 })
+                        {
+                            var children = item.Children
+                                .Where(CanView)
+                                .ToArray();
+
+                            @if (children.Length > 0)
+                            {
+                                <details class="nd-nav-subgroup">
+                                    <summary>
+                                        <span>@L[item.Key]</span>
+                                        <NavIcon Name="chevron"
+                                                 Class="nd-chevron" />
+                                    </summary>
+
+                                    <div class="nd-subsubnav">
+                                        @foreach (var child in children)
+                                        {
+                                            <NavLink href="@child.Url"
+                                                     Match="NavLinkMatch.All">
+                                                @L[child.Key]
+                                            </NavLink>
+                                        }
+                                    </div>
+                                </details>
+                            }
+                        }
+                        else
+                        {
+                            <NavLink href="@item.Url"
+                                     Match="NavLinkMatch.All">
+                                @L[item.Key]
+                            </NavLink>
+                        }
                     }
-                }
-            </div>
-        </details>
+                </div>
+
+            </details>
+        }
     }
 </nav>
 
 @code {
+    private NodivraGrantedAccess grantedAccess =
+        NodivraGrantedAccess.Denied();
+
     protected override void OnInitialized()
     {
         L.Changed += RefreshLanguage;
+
+        Authentication.AuthenticationStateChanged +=
+            AuthenticationChanged;
+
+        Navigation.LocationChanged += LocationChanged;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await RefreshAccessAsync();
+    }
+
+    private bool CanView(MenuItem item)
+    {
+        if (item.Children is { Length: > 0 })
+            return item.Children.Any(CanView);
+
+        return !string.IsNullOrWhiteSpace(item.Permission) &&
+               grantedAccess.Allows(item.Permission) &&
+               (string.IsNullOrWhiteSpace(item.ActionPermission) ||
+                grantedAccess.Allows(item.ActionPermission));
+    }
+
+    private async Task RefreshAccessAsync()
+    {
+        try
+        {
+            var state =
+                await Authentication.GetAuthenticationStateAsync();
+
+            grantedAccess =
+                await Access.GetAccessAsync(state.User);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to load navigation permissions.");
+
+            grantedAccess =
+                NodivraGrantedAccess.Denied();
+        }
+    }
+
+    private void AuthenticationChanged(
+        Task<AuthenticationState> task)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            try
+            {
+                var state = await task;
+
+                grantedAccess =
+                    await Access.GetAccessAsync(state.User);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError(
+                    ex,
+                    "Unable to refresh navigation permissions.");
+
+                grantedAccess =
+                    NodivraGrantedAccess.Denied();
+            }
+
+            StateHasChanged();
+        });
+    }
+
+    private void LocationChanged(
+        object? sender,
+        LocationChangedEventArgs args)
+    {
+        _ = InvokeAsync(async () =>
+        {
+            await RefreshAccessAsync();
+            StateHasChanged();
+        });
     }
 
     private void RefreshLanguage()
@@ -72,12 +184,19 @@
     public void Dispose()
     {
         L.Changed -= RefreshLanguage;
+
+        Authentication.AuthenticationStateChanged -=
+            AuthenticationChanged;
+
+        Navigation.LocationChanged -= LocationChanged;
     }
 
     private sealed record MenuItem(
         string Key,
         string? Url = null,
-        MenuItem[]? Children = null);
+        MenuItem[]? Children = null,
+        string? Permission = null,
+        string? ActionPermission = null);
 
     private sealed record MenuGroup(
         string Key,
@@ -85,73 +204,266 @@
         MenuItem[] Items,
         bool Expanded = false);
 
+    // ==================================================
+    // THE EXISTING MENU - ONLY PERMISSION DATA ADDED
+    // ==================================================
+
     private static readonly MenuGroup[] MenuGroups =
     [
         new("Nav.Devices", "devices",
         [
-            new("Nav.AllDevices", "/devices"),
-            new("Nav.DevicesByDepartment", "/devices/by-department"),
-            new("Nav.DevicesByUser", "/devices/by-user"),
-            new("Nav.DiscoveredDevices", "/devices/discovered"),
-            new("Nav.AgentVersions", "/devices/agent-versions")
+            new("Nav.AllDevices", "/devices",
+                Permission: "pages.devices.all.view"),
+
+            new("Nav.DevicesByDepartment", "/devices/by-department",
+                Permission: "pages.devices.department.view"),
+
+            new("Nav.DevicesByUser", "/devices/by-user",
+                Permission: "pages.devices.user.view"),
+
+            new("Nav.DiscoveredDevices", "/devices/discovered",
+                Permission: "pages.devices.new.view"),
+
+            new("Nav.AgentVersions", "/devices/agent-versions",
+                Permission: "pages.devices.agentversions.view")
         ], true),
 
         new("Nav.Reporting", "reports",
         [
-            new("Nav.AllReports", "/reporting"),
-            new("Nav.ScheduledReports", "/reporting/scheduled"),
-            new("Nav.AuditReports", "/reporting/audit"),
-            new("Nav.ExportHistory", "/reporting/exports")
+            new("Nav.AllReports", "/reporting",
+                Permission: "pages.reports.all.view"),
+
+            new("Nav.ScheduledReports", "/reporting/scheduled",
+                Permission: "pages.reports.scheduled.view"),
+
+            new("Nav.AuditReports", "/reporting/audit",
+                Permission: "pages.reports.audit.view"),
+
+            new("Nav.ExportHistory", "/reporting/exports",
+                Permission: "pages.reports.exports.view")
         ]),
 
         new("Nav.Sites", "sites",
         [
-            new("Nav.AllSites", "/sites"),
+            new("Nav.AllSites", "/sites",
+                Permission: "pages.locations.all.view"),
+
             new("Nav.Departments", Children:
             [
-                new("Nav.AllDepartments", "/sites/departments"),
-                new("Nav.CreateDepartment", "/sites/departments/create")
+                new("Nav.AllDepartments", "/sites/departments",
+                    Permission: "pages.locations.departments.all.view"),
+
+                new("Nav.CreateDepartment", "/sites/departments/create",
+                    Permission: "pages.locations.departments.new.view",
+                    ActionPermission: "departments.create")
             ]),
-            new("Nav.Rooms", "/sites/rooms")
+
+            new("Nav.Rooms", "/sites/rooms",
+                Permission: "pages.locations.rooms.view")
         ]),
 
         new("Nav.Monitoring", "monitoring",
         [
-            new("Nav.Alerts", "/monitoring/alerts"),
-            new("Nav.Performance", "/monitoring/performance"),
-            new("Nav.Services", "/monitoring/services"),
-            new("Nav.Policies", "/monitoring/policies")
+            new("Nav.Alerts", "/monitoring/alerts",
+                Permission: "pages.monitoring.alerts.view"),
+
+            new("Nav.Performance", "/monitoring/performance",
+                Permission: "pages.monitoring.performance.view"),
+
+            new("Nav.Services", "/monitoring/services",
+                Permission: "pages.monitoring.services.view"),
+
+            new("Nav.Policies", "/monitoring/policies",
+                Permission: "pages.monitoring.rules.view")
         ]),
 
         new("Nav.Software", "software",
         [
-            new("Nav.WindowsUpdates", "/software/windows-updates"),
-            new("Nav.InstalledApps", "/software/installed"),
-            new("Nav.SoftwareUpdates", "/software/updates")
+            new("Nav.WindowsUpdates", "/software/windows-updates",
+                Permission: "pages.patch.windowsupdates.view"),
+
+            new("Nav.InstalledApps", "/software/installed",
+                Permission: "pages.patch.applications.view"),
+
+            new("Nav.SoftwareUpdates", "/software/updates",
+                Permission: "pages.patch.softwareupdates.view")
         ]),
 
         new("Nav.RemoteAccess", "remote",
         [
-            new("Nav.RemoteSessions", "/remote/sessions"),
-            new("Nav.SessionHistory", "/remote/history")
+            new("Nav.RemoteSessions", "/remote/sessions",
+                Permission: "pages.remote.sessions.view"),
+
+            new("Nav.SessionHistory", "/remote/history",
+                Permission: "pages.remote.history.view")
         ]),
 
         new("Nav.Automation", "automation",
         [
-            new("Nav.Scripts", "/automation/scripts"),
-            new("Nav.Jira", "/automation/jira"),
-            new("Nav.AlertRules", "/automation/alerts")
+            new("Nav.Scripts", "/automation/scripts",
+                Permission: "pages.automation.scripts.view"),
+
+            new("Nav.Jira", "/automation/jira",
+                Permission: "pages.automation.jira.view"),
+
+            new("Nav.AlertRules", "/automation/alerts",
+                Permission: "pages.automation.alertrules.view")
         ]),
 
         new("Nav.Administration", "administration",
         [
-            new("Nav.M365Setup", "/administration/m365"),
-            new("Nav.AllUsers", "/administration/users"),
-            new("Nav.Roles", "/administration/roles"),
-            new("Nav.CreateUser", "/administration/users/create"),
-            new("Nav.StandardLanguage", "/administration/language"),
-            new("Nav.SecurityAudit", "/administration/security"),
-            new("Nav.SystemVersions", "/administration/versions")
+            new("Nav.M365Setup", "/administration/m365",
+                Permission: "pages.admin.microsoft365.view"),
+
+            new("Nav.AllUsers", "/administration/users",
+                Permission: "pages.admin.users.view"),
+
+            new("Nav.Roles", "/administration/roles",
+                Permission: "pages.admin.roles.view",
+                ActionPermission: "roles.manage"),
+
+            new("Nav.CreateUser", "/administration/users/create",
+                Permission: "pages.admin.createuser.view",
+                ActionPermission: "users.manage"),
+
+            new("Nav.StandardLanguage", "/administration/language",
+                Permission: "pages.admin.language.view"),
+
+            new("Nav.SecurityAudit", "/administration/security",
+                Permission: "pages.admin.securityaudit.view"),
+
+            new("Nav.SystemVersions", "/administration/versions",
+                Permission: "pages.admin.systemversions.view")
         ], true)
     ];
+
+    // ==================================================
+    // CENTRAL ROUTE PERMISSION LOOKUP
+    //
+    // The Razor route guard uses this method.
+    // No separate menu or route catalog required.
+    // ==================================================
+
+    public static string[]? RequiredPermissions(
+        string rawPath)
+    {
+        var path = rawPath.Split('?', '#')[0].TrimEnd('/');
+
+        if (string.IsNullOrEmpty(path) || path == "/")
+            path = "/dashboard";
+
+        if (path.Equals(
+            "/login",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return [];
+        }
+
+        if (path.Equals(
+            "/dashboard",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return ["pages.dashboard.view"];
+        }
+
+        // Search is not a menu item.
+        if (path.Equals(
+            "/search",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return ["devices.view"];
+        }
+
+        // Existing dynamic device routes.
+        if (path.StartsWith(
+            "/devices/",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            var segments = path.Split(
+                '/',
+                StringSplitOptions.RemoveEmptyEntries);
+
+            if (segments.Length == 2)
+            {
+                return
+                [
+                    "pages.devices.details.view",
+                    "devices.view",
+                    "inventory.view",
+                    "eventlogs.view"
+                ];
+            }
+
+            if (segments.Length == 3 &&
+                segments[2].Equals(
+                    "assignment",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return
+                [
+                    "pages.devices.details.view",
+                    "devices.manage"
+                ];
+            }
+        }
+
+        // Existing dynamic user edit routes.
+        if (path.StartsWith(
+            "/administration/users/",
+            StringComparison.OrdinalIgnoreCase) &&
+            path.EndsWith(
+                "/edit",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return
+            [
+                "pages.admin.users.view",
+                "users.manage"
+            ];
+        }
+
+        // Use the existing MenuGroups.
+        foreach (var group in MenuGroups)
+        {
+            foreach (var item in group.Items)
+            {
+                if (item.Children is { Length: > 0 })
+                {
+                    foreach (var child in item.Children)
+                    {
+                        if (SamePath(child.Url, path))
+                            return RequirementsFor(child);
+                    }
+                }
+                else if (SamePath(item.Url, path))
+                {
+                    return RequirementsFor(item);
+                }
+            }
+        }
+
+        // Unknown routes are never authorized by default.
+        return null;
+    }
+
+    private static bool SamePath(
+        string? menuUrl,
+        string path)
+    {
+        return menuUrl is not null &&
+               menuUrl.Equals(
+                   path,
+                   StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string[]? RequirementsFor(MenuItem item)
+    {
+        if (string.IsNullOrWhiteSpace(item.Permission))
+            return null;
+
+        if (string.IsNullOrWhiteSpace(item.ActionPermission))
+            return [item.Permission];
+
+        return [item.Permission, item.ActionPermission];
+    }
 }

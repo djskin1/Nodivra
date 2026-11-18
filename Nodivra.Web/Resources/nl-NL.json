@@ -17,6 +17,8 @@
   "App.DarkMode": "Donkere modus",
   "App.LightMode": "Lichte modus",
 
+  "Dashboard.TotalDevices": "Totaal apparaten",
+
   "Language.Dutch": "Nederlands",
   "Language.English": "Engels",
 
@@ -94,6 +96,14 @@
   "Devices.DeleteConfirm": "Weet je zeker dat je dit apparaat definitief uit NODIVRA wilt verwijderen:",
   "Devices.Cancel": "Annuleren",
   "Devices.DeleteFailed": "Het apparaat kon niet worden verwijderd.",
+  "Devices.Title": "Apparaten",
+  "Devices.Description": "Overzicht van geregistreerde Windows-computers en servers.",
+  "Devices.Error.Load": "De apparaten konden niet worden geladen. Controleer de verbinding met de API.",
+  "Devices.CPU": "Processor",
+  "Devices.RAM": "Werkgeheugen",
+  "Devices.Agent": "Agent",
+  "Devices.Name": "Computernaam",
+
 
   "Errors.DEVICE_NOT_FOUND": "Het opgegeven apparaat is niet gevonden.",
   "Errors.API_UNAVAILABLE": "De NODIVRA API is momenteel niet bereikbaar.",
@@ -312,6 +322,13 @@
   "Roles.Permission.m365.manage": "Microsoft 365 beheren",
   "Roles.Permission.security.audit.view": "Beveiliging en audit bekijken",
   "Roles.Permission.systemversions.view": "Systeemversies bekijken",
-  
+  "Roles.Preview.Title": "Menuvoorbeeld per rol",
+  "Roles.Preview.Description": "Controleer welke menuonderdelen de geselecteerde rol mag bekijken op basis van de opgeslagen rechten.",
+  "Roles.Preview.SavedOnly": "Dit voorbeeld toont uitsluitend de rechten die momenteel in SQL Server zijn opgeslagen.",
+  "Roles.Preview.NoPages": "Deze rol heeft geen toegang tot menupagina's.",
+  "Roles.Preview.SavedRightsCount": "Opgeslagen rechten",
+  "Roles.Preview.PagesCount": "Toegankelijke menupagina's",
+  "Roles.Preview.UnsavedChanges": "Er zijn nog niet opgeslagen wijzigingen. Het menuvoorbeeld blijft de opgeslagen rechten tonen.",
+
   "Common.Refresh": "Vernieuwen"
 }

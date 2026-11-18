@@ -1,0 +1,72 @@
+﻿@page "/login"
+
+@using Microsoft.AspNetCore.Authorization
+@using Nodivra.Web.Localization
+
+@attribute [AllowAnonymous]
+
+@inject UiText L
+@inject NavigationManager Navigation
+
+<PageTitle>@L["Brand.Name"] - @L["Login.Title"]</PageTitle>
+
+<section class="nd-panel"
+         style="max-width:440px;margin:40px auto;">
+
+    <h1 class="nd-page-title">
+        @L["Login.Title"]
+    </h1>
+
+    @if (InvalidLogin)
+    {
+        <div class="alert alert-danger mt-3" role="alert">
+            @L["Login.Invalid"]
+        </div>
+    }
+
+    <form method="post" action="/security/login">
+
+        <AntiforgeryToken />
+
+        <div class="mt-3">
+            <label class="form-label" for="nd-username">
+                @L["Login.UserName"]
+            </label>
+
+            <input id="nd-username"
+                   name="UserName"
+                   class="form-control"
+                   type="text"
+                   autocomplete="username"
+                   maxlength="100"
+                   required />
+        </div>
+
+        <div class="mt-3">
+            <label class="form-label" for="nd-password">
+                @L["Login.Password"]
+            </label>
+
+            <input id="nd-password"
+                   name="Password"
+                   class="form-control"
+                   type="password"
+                   autocomplete="current-password"
+                   required />
+        </div>
+
+        <button type="submit" class="nd-btn mt-4">
+            @L["Login.SignIn"]
+        </button>
+
+    </form>
+
+</section>
+
+@code {
+    private bool InvalidLogin =>
+        new Uri(Navigation.Uri)
+            .Query.Contains(
+                "invalid=1",
+                StringComparison.OrdinalIgnoreCase);
+}

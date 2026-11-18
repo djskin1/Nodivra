@@ -1,6 +1,8 @@
 
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Infrastructure.Entities;
 using Nodivra.Infrastructure.Security;
@@ -98,6 +100,56 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 
 // ======================================================
+// SECURITY
+// ======================================================
+
+var configuredJwtKey =
+    builder.Configuration["Security:ApiJwtSigningKey"];
+
+if (string.IsNullOrWhiteSpace(configuredJwtKey))
+{
+    throw new InvalidOperationException(
+        "NODIVRA API signing key is missing.");
+}
+
+var jwtKeyBytes =
+    Convert.FromBase64String(configuredJwtKey);
+
+if (jwtKeyBytes.Length < 32)
+{
+    throw new InvalidOperationException(
+        "NODIVRA API signing key is too short.");
+}
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.MapInboundClaims = false;
+
+        options.TokenValidationParameters =
+            new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = "Nodivra.Web",
+
+                ValidateAudience = true,
+                ValidAudience = "Nodivra.Api",
+
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey =
+                    new SymmetricSecurityKey(jwtKeyBytes),
+
+                ValidateLifetime = true,
+                RequireExpirationTime = true,
+
+                ClockSkew = TimeSpan.FromSeconds(15)
+            };
+    });
+
+builder.Services.AddNodivraPermissions();
+
+// ======================================================
 // BUILD APPLICATION
 // ======================================================
 
@@ -166,6 +218,10 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 
 app.MapControllers();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
 
 // ======================================================
 // DEVICE STORAGE - SQL SERVER
