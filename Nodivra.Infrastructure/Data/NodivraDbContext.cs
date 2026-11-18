@@ -12,8 +12,29 @@ public sealed class NodivraDbContext : DbContext
     {
     }
 
+    // ==================================================
+    // DEVICES
+    // ==================================================
+
     public DbSet<DeviceRecord> Devices =>
         Set<DeviceRecord>();
+
+    // ==================================================
+    // ROLES AND PERMISSIONS
+    // ==================================================
+
+    public DbSet<RoleRecord> Roles =>
+        Set<RoleRecord>();
+
+    public DbSet<PermissionRecord> Permissions =>
+        Set<PermissionRecord>();
+
+    public DbSet<RolePermissionRecord> RolePermissions =>
+        Set<RolePermissionRecord>();
+
+    // ==================================================
+    // DATABASE MODEL CONFIGURATION
+    // ==================================================
 
     protected override void OnModelCreating(
         ModelBuilder modelBuilder)

@@ -38,6 +38,9 @@ namespace Nodivra.Infrastructure.Migrations
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<Guid?>("DeviceRecordId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTimeOffset>("FirstSeenUtc")
                         .HasColumnType("datetimeoffset");
 
@@ -57,7 +60,96 @@ namespace Nodivra.Infrastructure.Migrations
 
                     b.HasIndex("ComputerName");
 
+                    b.HasIndex("DeviceRecordId");
+
                     b.ToTable("Devices", (string)null);
+                });
+
+            modelBuilder.Entity("Nodivra.Infrastructure.Entities.PermissionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.ToTable("Permissions", "dbo");
+                });
+
+            modelBuilder.Entity("Nodivra.Infrastructure.Entities.RolePermissionRecord", b =>
+                {
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PermissionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("RoleId", "PermissionId");
+
+                    b.HasIndex("PermissionId");
+
+                    b.ToTable("RolePermissions", "dbo");
+                });
+
+            modelBuilder.Entity("Nodivra.Infrastructure.Entities.RoleRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Roles", "dbo");
+                });
+
+            modelBuilder.Entity("Nodivra.Infrastructure.Entities.DeviceRecord", b =>
+                {
+                    b.HasOne("Nodivra.Infrastructure.Entities.DeviceRecord", null)
+                        .WithMany("Devices")
+                        .HasForeignKey("DeviceRecordId");
+                });
+
+            modelBuilder.Entity("Nodivra.Infrastructure.Entities.RolePermissionRecord", b =>
+                {
+                    b.HasOne("Nodivra.Infrastructure.Entities.PermissionRecord", "Permission")
+                        .WithMany()
+                        .HasForeignKey("PermissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Nodivra.Infrastructure.Entities.RoleRecord", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Permission");
+
+                    b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("Nodivra.Infrastructure.Entities.DeviceRecord", b =>
+                {
+                    b.Navigation("Devices");
                 });
 #pragma warning restore 612, 618
         }

@@ -24,8 +24,4 @@
     <ProjectReference Include="..\Nodivra.Shared\Nodivra.Shared.csproj" />
   </ItemGroup>
 
-  <ItemGroup>
-    <Folder Include="Controllers\" />
-  </ItemGroup>
-
 </Project>

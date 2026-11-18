@@ -1,7 +1,9 @@
 
-using System.Collections.Concurrent;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Nodivra.Infrastructure.Data;
+using Nodivra.Infrastructure.Entities;
+using Nodivra.Infrastructure.Security;
 using Nodivra.Shared;
 using Nodivra.Api.Setup;
 
@@ -11,9 +13,9 @@ var builder = WebApplication.CreateBuilder(args);
 // DEVELOPMENT DATABASE CONFIGURATION
 // ======================================================
 
-// Tijdelijke configuratie voor de thuiscomputer.
-// Alleen actief op DJSKIN-PC in Development.
-// De zakelijke computer behoudt zijn eigen instellingen.
+// Bestaande configuratie behouden.
+// Thuis: SQL Express.
+// Zakelijk: bestaande LocalDB-configuratie.
 
 if (builder.Environment.IsDevelopment() &&
     Environment.MachineName.Equals(
@@ -32,7 +34,19 @@ if (builder.Environment.IsDevelopment() &&
 var connectionString =
     builder.Configuration.GetConnectionString("NodivraDatabase");
 
-// Tijdelijke controle van de SQL-verbinding
+var configKey = "ConnectionStrings:NodivraDatabase";
+
+var configSource =
+    ((Microsoft.Extensions.Configuration.IConfigurationRoot)
+        builder.Configuration)
+    .Providers
+    .Reverse()
+    .FirstOrDefault(provider =>
+        provider.TryGet(configKey, out _));
+
+Console.WriteLine(
+    $"NODIVRA SQL CONFIGURATIEBRON | {configSource}");
+
 if (!string.IsNullOrWhiteSpace(connectionString))
 {
     var sql =
@@ -44,9 +58,9 @@ if (!string.IsNullOrWhiteSpace(connectionString))
         $"Server: {sql.DataSource} | " +
         $"Database: {sql.InitialCatalog} | " +
         $"Windows Auth: {sql.IntegratedSecurity} | " +
-        $"Windows User: {System.Security.Principal.WindowsIdentity.GetCurrent().Name}");
+        $"Windows User: " +
+        $"{System.Security.Principal.WindowsIdentity.GetCurrent().Name}");
 
-    // Bestaande Entity Framework-configuratie
     builder.Services.AddDbContext<NodivraDbContext>(options =>
     {
         options.UseSqlServer(connectionString);
@@ -62,11 +76,18 @@ else
 // SETUP / WEBINSTALLER SERVICES
 // ======================================================
 
-// Beveiliging van de eerste installatie
 builder.Services.AddSingleton<SetupBootstrapGuard>();
 
-// Databaseverbinding en installatiestatus
 builder.Services.AddScoped<SetupDatabaseService>();
+
+// ======================================================
+// ROLES AND PERMISSIONS SERVICES
+// ======================================================
+
+// Centrale rechtencontrole voor toekomstige
+// gebruikers, rollen en API-autorisatie.
+
+builder.Services.AddScoped<NodivraPermissionChecker>();
 
 // ======================================================
 // API SERVICES
@@ -128,10 +149,7 @@ if (app.Environment.IsDevelopment())
     // OpenAPI
     app.MapOpenApi();
 
-    // Webinstaller / Setup endpoints
-    //
-    // Deze endpoints blijven bereikbaar wanneer
-    // de databaseverbinding nog niet werkt.
+    // Bestaande database-webinstaller
     //
     // GET  /api/setup/status
     // POST /api/setup/initialize
@@ -150,24 +168,32 @@ app.UseAuthorization();
 app.MapControllers();
 
 // ======================================================
-// TEMPORARY DEVICE STORAGE - DEVELOPMENT ONLY
+// DEVICE STORAGE - SQL SERVER
 // ======================================================
 
 if (app.Environment.IsDevelopment())
 {
-    // Tijdelijke opslag voor de lokale ontwikkeling.
-    // Wordt later vervangen door SQL Server-opslag.
+    // JSON-instellingen zoals ASP.NET Core.
 
-    var devices = new ConcurrentDictionary<
-        string, DeviceHeartbeat>(
-        StringComparer.OrdinalIgnoreCase);
+    var jsonOptions =
+        new JsonSerializerOptions(JsonSerializerDefaults.Web);
+
+    // Eén gedeelde lock voor toevoegen,
+    // bijwerken en verwijderen van apparaten.
+
+    var heartbeatWriteLock = new SemaphoreSlim(1, 1);
 
     // ==================================================
     // AGENT HEARTBEAT
+    // POST /api/agents/heartbeat
     // ==================================================
 
     app.MapPost("/api/agents/heartbeat",
-        (DeviceHeartbeat device, HttpContext context) =>
+        async (
+            DeviceHeartbeat device,
+            HttpContext context,
+            NodivraDbContext database,
+            CancellationToken cancellationToken) =>
         {
             if (string.IsNullOrWhiteSpace(device.ComputerName))
             {
@@ -175,14 +201,22 @@ if (app.Environment.IsDevelopment())
                     "ComputerName is required.");
             }
 
-            // Server bepaalt zelf het ontvangsttijdstip.
-            var receivedAt = DateTimeOffset.UtcNow;
+            var computerName =
+                device.ComputerName.Trim();
+
+            device.ComputerName = computerName;
+
+            // API bepaalt zelf het ontvangsttijdstip.
+
+            var receivedAt =
+                DateTimeOffset.UtcNow;
 
             device.TimestampUtc = receivedAt;
-            device.FirstSeenUtc = receivedAt;
 
-            // IP-adres dat door de API wordt waargenomen.
-            var remoteIp = context.Connection.RemoteIpAddress;
+            // IP-adres zoals de API dit waarneemt.
+
+            var remoteIp =
+                context.Connection.RemoteIpAddress;
 
             if (remoteIp is not null &&
                 remoteIp.IsIPv4MappedToIPv6)
@@ -190,56 +224,303 @@ if (app.Environment.IsDevelopment())
                 remoteIp = remoteIp.MapToIPv4();
             }
 
-            device.ApiObservedIp = remoteIp?.ToString();
+            device.ApiObservedIp =
+                remoteIp?.ToString();
 
-            // Bestaand apparaat bijwerken of toevoegen.
-            devices.AddOrUpdate(
-                device.ComputerName,
-                device,
-                (_, previous) =>
-                {
-                    // First Seen behouden bij volgende heartbeats.
-                    device.FirstSeenUtc =
-                        previous.FirstSeenUtc ?? receivedAt;
+            await heartbeatWriteLock.WaitAsync(
+                cancellationToken);
 
-                    return device;
-                });
-
-            return Results.Ok(new
+            try
             {
-                Success = true,
-                device.ComputerName,
-                device.FirstSeenUtc,
-                ReceivedAtUtc = receivedAt
-            });
+                // Controleer of het apparaat bestaat.
+
+                var record = await database
+                    .Set<DeviceRecord>()
+                    .SingleOrDefaultAsync(
+                        x => x.ComputerName == computerName,
+                        cancellationToken);
+
+                if (record is null)
+                {
+                    // ==================================
+                    // NEW DEVICE
+                    // ==================================
+
+                    device.FirstSeenUtc = receivedAt;
+
+                    record = new DeviceRecord
+                    {
+                        ComputerName = computerName,
+
+                        FirstSeenUtc = receivedAt,
+
+                        LastSeenUtc = receivedAt,
+
+                        OperatingSystem =
+                            device.OperatingSystem ?? "",
+
+                        AgentVersion =
+                            device.AgentVersion ?? "",
+
+                        InventoryJson = "{}"
+                    };
+
+                    database.Set<DeviceRecord>()
+                        .Add(record);
+                }
+                else
+                {
+                    // ==================================
+                    // EXISTING DEVICE
+                    // ==================================
+
+                    // FirstSeen blijft behouden.
+
+                    device.FirstSeenUtc =
+                        record.FirstSeenUtc;
+
+                    record.LastSeenUtc =
+                        receivedAt;
+
+                    record.OperatingSystem =
+                        device.OperatingSystem ?? "";
+
+                    record.AgentVersion =
+                        device.AgentVersion ?? "";
+                }
+
+                // ======================================
+                // SAVE COMPLETE INVENTORY
+                // ======================================
+
+                record.InventoryJson =
+                    JsonSerializer.Serialize(
+                        device,
+                        jsonOptions);
+
+                await database.SaveChangesAsync(
+                    cancellationToken);
+
+                return Results.Ok(new
+                {
+                    Success = true,
+
+                    device.ComputerName,
+
+                    device.FirstSeenUtc,
+
+                    ReceivedAtUtc = receivedAt
+                });
+            }
+            finally
+            {
+                heartbeatWriteLock.Release();
+            }
         });
 
     // ==================================================
     // GET ALL DEVICES
+    // GET /api/devices
     // ==================================================
 
     app.MapGet("/api/devices",
-        () =>
+        async (
+            NodivraDbContext database,
+            CancellationToken cancellationToken) =>
         {
-            return Results.Ok(devices.Values.ToArray());
+            var records = await database
+                .Set<DeviceRecord>()
+                .AsNoTracking()
+                .OrderBy(x => x.ComputerName)
+                .ToListAsync(cancellationToken);
+
+            var devices = records
+                .Select(RestoreDevice)
+                .ToArray();
+
+            return Results.Ok(devices);
         });
 
     // ==================================================
     // GET DEVICE DETAILS
+    // GET /api/devices/{computerName}
     // ==================================================
 
     app.MapGet("/api/devices/{computerName}",
-        (string computerName) =>
+        async (
+            string computerName,
+            NodivraDbContext database,
+            CancellationToken cancellationToken) =>
         {
-            if (devices.TryGetValue(
-                computerName,
-                out var device))
+            var record = await database
+                .Set<DeviceRecord>()
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    x => x.ComputerName == computerName,
+                    cancellationToken);
+
+            if (record is null)
             {
-                return Results.Ok(device);
+                return Results.NotFound();
             }
 
-            return Results.NotFound();
+            var device =
+                RestoreDevice(record);
+
+            return Results.Ok(device);
         });
+
+    // ==================================================
+    // DELETE DEVICE FROM SQL SERVER
+    // DELETE /api/devices/{computerName}
+    // ==================================================
+
+    app.MapDelete("/api/devices/{computerName}",
+        async (
+            string computerName,
+            HttpContext context,
+            NodivraDbContext database,
+            CancellationToken cancellationToken) =>
+        {
+            // Totdat gebruikers en rechten
+            // daadwerkelijk zijn ingeschakeld,
+            // alleen lokaal verwijderen.
+
+            var remoteIp =
+                context.Connection.RemoteIpAddress;
+
+            if (remoteIp?.IsIPv4MappedToIPv6 == true)
+            {
+                remoteIp = remoteIp.MapToIPv4();
+            }
+
+            if (remoteIp is null ||
+                !System.Net.IPAddress.IsLoopback(remoteIp))
+            {
+                return Results.StatusCode(403);
+            }
+
+            // Dezelfde lock als bij de heartbeat.
+            // Hierdoor kunnen een DELETE en heartbeat
+            // niet tegelijk schrijven in deze API.
+
+            await heartbeatWriteLock.WaitAsync(
+                cancellationToken);
+
+            try
+            {
+                var deleted = await database
+                    .Set<DeviceRecord>()
+                    .Where(d =>
+                        d.ComputerName == computerName)
+                    .ExecuteDeleteAsync(
+                        cancellationToken);
+
+                if (deleted == 0)
+                {
+                    return Results.NotFound();
+                }
+
+                return Results.NoContent();
+            }
+            finally
+            {
+                heartbeatWriteLock.Release();
+            }
+        });
+
+    // ==================================================
+    // RESTORE INVENTORY FROM SQL JSON
+    // ==================================================
+
+    DeviceHeartbeat RestoreDevice(
+        DeviceRecord record)
+    {
+        var device =
+            JsonSerializer.Deserialize<DeviceHeartbeat>(
+                record.InventoryJson,
+                jsonOptions);
+
+        if (device is null)
+        {
+            throw new JsonException(
+                $"Invalid inventory for device {record.Id}");
+        }
+
+        // SQL Server is leidend.
+
+        device.ComputerName =
+            record.ComputerName;
+
+        device.FirstSeenUtc =
+            record.FirstSeenUtc;
+
+        device.TimestampUtc =
+            record.LastSeenUtc;
+
+        device.OperatingSystem =
+            record.OperatingSystem;
+
+        device.AgentVersion =
+            record.AgentVersion;
+
+        return device;
+    }
+}
+
+// ======================================================
+// INITIALIZE NODIVRA ROLES AND PERMISSIONS
+// ======================================================
+
+// De database-webinstaller en apparaatgegevens
+// blijven volledig behouden.
+//
+// Deze initialisatie maakt de drie standaardrollen
+// en de bijbehorende permissies aan.
+//
+// De seeder mag pas draaien wanneer alle benodigde
+// EF Core-migraties zijn uitgevoerd.
+
+if (app.Environment.IsDevelopment() &&
+    !string.IsNullOrWhiteSpace(connectionString))
+{
+    try
+    {
+        await using var scope =
+            app.Services.CreateAsyncScope();
+
+        var database = scope.ServiceProvider
+            .GetRequiredService<NodivraDbContext>();
+
+        var pendingMigrations =
+            await database.Database
+                .GetPendingMigrationsAsync();
+
+        if (pendingMigrations.Any())
+        {
+            app.Logger.LogWarning(
+                "NODIVRA security initialization skipped: " +
+                "database migrations are pending.");
+        }
+        else
+        {
+            await NodivraSecuritySeeder.SeedAsync(
+                database);
+
+            app.Logger.LogInformation(
+                "NODIVRA roles and permissions initialized.");
+        }
+    }
+    catch (Exception ex)
+    {
+        // Een fout in de nieuwe rollenmodule
+        // mag de bestaande API en webinstaller
+        // niet volledig blokkeren.
+
+        app.Logger.LogError(
+            ex,
+            "NODIVRA security initialization failed.");
+    }
 }
 
 // ======================================================

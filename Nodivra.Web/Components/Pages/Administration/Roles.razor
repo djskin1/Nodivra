@@ -1,0 +1,588 @@
+﻿@page "/administration/roles"
+
+@using System.Net.Http.Json
+@using Nodivra.Web.Localization
+
+@inject IHttpClientFactory HttpClientFactory
+@inject UiText L
+@inject ILogger<Roles> Logger
+
+@implements IDisposable
+
+<PageTitle>NODIVRA - @L["Roles.Title"]</PageTitle>
+
+<div class="nd-page-heading">
+    <div>
+        <h1 class="nd-page-title">
+            @L["Roles.Title"]
+        </h1>
+
+        <p class="nd-page-subtitle">
+            @L["Roles.Description"]
+        </p>
+    </div>
+
+    <button type="button"
+            class="nd-btn"
+            disabled="@(isLoading || isBusy)"
+            @onclick="LoadAsync">
+        @L["Common.Refresh"]
+    </button>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger mt-3" role="alert">
+        @errorMessage
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert alert-success mt-3" role="status">
+        @successMessage
+    </div>
+}
+
+@if (isLoading)
+{
+    <section class="nd-panel mt-4">
+        <div class="d-flex align-items-center gap-3">
+            <div class="spinner-border spinner-border-sm"
+                 role="status">
+            </div>
+            <span>@L["Roles.Loading"]</span>
+        </div>
+    </section>
+}
+else
+{
+    <div class="nd-details-grid mt-4">
+
+        <section class="nd-panel">
+
+            <h3 class="nd-section-title">
+                @L["Roles.Available"]
+                (@roles.Count)
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            @if (roles.Count == 0)
+            {
+                <p class="nd-muted">
+                    @L["Roles.Empty"]
+                </p>
+            }
+            else
+            {
+                @foreach (var role in roles)
+                {
+                    <button type="button"
+                            class="@(selectedRole?.Id == role.Id
+                                ? "nd-btn"
+                                : "btn btn-outline-secondary")"
+                            style="display:block;width:100%;text-align:left;margin-bottom:10px;"
+                            disabled="@isBusy"
+                            @onclick="() => SelectRole(role)">
+
+                        <strong>@RoleLabel(role)</strong>
+
+                        <span class="ms-2">
+                            (@role.Permissions.Length)
+                        </span>
+
+                        <div class="mt-1">
+                            <small>
+                                @(role.IsSystem
+                                    ? L["Roles.SystemRole"]
+                                    : L["Roles.CustomRole"])
+                            </small>
+                        </div>
+                    </button>
+                }
+            }
+
+            <div class="nd-divider"></div>
+
+            <h3 class="nd-section-title">
+                @L["Roles.CreateTitle"]
+            </h3>
+
+            <p class="nd-muted">
+                @L["Roles.CreateDescription"]
+            </p>
+
+            <label class="form-label"
+                   for="nodivra-new-role">
+                @L["Roles.Name"]
+            </label>
+
+            <input id="nodivra-new-role"
+                   class="form-control"
+                   maxlength="50"
+                   placeholder="@(L["Roles.NamePlaceholder"])"
+                   @bind="newRoleName" />
+
+            <button type="button"
+                    class="nd-btn mt-3"
+                    disabled="@(isBusy || string.IsNullOrWhiteSpace(newRoleName))"
+                    @onclick="CreateRoleAsync">
+                @L["Roles.Create"]
+            </button>
+
+        </section>
+
+        <section class="nd-panel">
+
+            @if (selectedRole is null)
+            {
+                <h3 class="nd-section-title">
+                    @L["Roles.PermissionsTitle"]
+                </h3>
+
+                <div class="nd-divider"></div>
+
+                <p class="nd-muted">
+                    @L["Roles.SelectRole"]
+                </p>
+            }
+            else
+            {
+                <h3 class="nd-section-title">
+                    @L["Roles.PermissionsFor"]
+                    @RoleLabel(selectedRole)
+                </h3>
+
+                <div class="nd-divider"></div>
+
+                <span class="nd-chip">
+                    @L["Roles.SelectedCount"]:
+                    @selectedPermissions.Count
+                </span>
+
+                @if (selectedRole.IsSystem)
+                {
+                    <span class="nd-chip ms-2">
+                        @L["Roles.SystemRole"]
+                    </span>
+                }
+
+                @if (IsAdministratorSelected)
+                {
+                    <div class="alert alert-info mt-3">
+                        @L["Roles.AdminNotice"]
+                    </div>
+                }
+                else
+                {
+                    <p class="nd-muted mt-3">
+                        @L["Roles.EditInstruction"]
+                    </p>
+                }
+
+                @if (permissionOptions.Count == 0)
+                {
+                    <p class="nd-muted mt-3">
+                        @L["Roles.NoPermissions"]
+                    </p>
+                }
+                else
+                {
+                    @foreach (var group in permissionOptions
+                        .GroupBy(p => (p.Section, p.Kind)))
+                    {
+                        <details class="border rounded p-3 mt-3">
+                            <summary style="cursor:pointer;">
+                                <strong>
+                                    @GroupLabel(group.Key.Section)
+                                    -
+                                    @KindLabel(group.Key.Kind)
+                                </strong>
+
+                                <span class="nd-muted ms-2">
+                                    (@group.Count(p =>
+                                                                            selectedPermissions.Contains(p.Code))
+                                    / @group.Count())
+                                </span>
+                            </summary>
+
+                            <div class="mt-3">
+                                @foreach (var permission in group)
+                                {
+                                    <label class="d-flex align-items-start gap-2 mb-3"
+                                           style="cursor:pointer;">
+
+                                        <input type="checkbox"
+                                               class="form-check-input mt-1"
+                                               checked="@selectedPermissions.Contains(permission.Code)"
+                                               disabled="@(IsAdministratorSelected || isBusy)"
+                                               @onchange="e => ChangePermission(permission.Code, e)" />
+
+                                        <span>
+                                            <strong>
+                                                @PermissionLabel(permission.Code)
+                                            </strong>
+
+                                            <small class="nd-muted d-block">
+                                                @permission.Code
+                                            </small>
+                                        </span>
+                                    </label>
+                                }
+                            </div>
+                        </details>
+                    }
+                }
+
+                @if (!IsAdministratorSelected)
+                {
+                    <div class="nd-divider mt-4"></div>
+
+                    <button type="button"
+                            class="nd-btn"
+                            disabled="@(isBusy || permissionOptions.Count == 0)"
+                            @onclick="SavePermissionsAsync">
+                        @L["Roles.SavePermissions"]
+                    </button>
+                }
+            }
+        </section>
+    </div>
+}
+
+@code {
+    private List<RoleInfo> roles = [];
+
+    private List<PermissionInfo> permissionOptions = [];
+
+    private RoleInfo? selectedRole;
+
+    private HashSet<string> selectedPermissions =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    private string newRoleName = "";
+
+    private string? errorMessage;
+    private string? successMessage;
+
+    private bool isLoading = true;
+    private bool isBusy;
+
+    private bool IsAdministratorSelected =>
+        string.Equals(
+            selectedRole?.Name,
+            "Administrator",
+            StringComparison.OrdinalIgnoreCase);
+
+    protected override void OnInitialized()
+    {
+        L.Changed += RefreshLanguage;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private void RefreshLanguage()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= RefreshLanguage;
+    }
+
+    private string TranslateOrCode(
+        string translationKey,
+        string fallbackCode)
+    {
+        var translation = L[translationKey];
+
+        return string.IsNullOrWhiteSpace(translation)
+               || translation == translationKey
+            ? fallbackCode
+            : translation;
+    }
+
+    private string RoleLabel(RoleInfo role)
+    {
+        if (!role.IsSystem)
+            return role.Name;
+
+        return TranslateOrCode(
+            "Roles.Role." + role.Name,
+            role.Name);
+    }
+
+    private string PermissionLabel(string code)
+    {
+        return TranslateOrCode(
+            "Roles.Permission." + code,
+            code);
+    }
+
+    private string GroupLabel(string section)
+    {
+        return TranslateOrCode(
+            "Roles.Group." + section,
+            section);
+    }
+
+    private string KindLabel(string kind)
+    {
+        return TranslateOrCode(
+            "Roles.Kind." + kind,
+            kind);
+    }
+
+    private async Task LoadAsync()
+    {
+        isLoading = true;
+
+        errorMessage = null;
+        successMessage = null;
+
+        var previousRoleId = selectedRole?.Id;
+
+        try
+        {
+            using var client =
+                HttpClientFactory.CreateClient("NodivraApi");
+
+            var loadedRoles =
+                await client.GetFromJsonAsync<List<RoleInfo>>(
+                    "api/security/roles");
+
+            var loadedPermissions =
+                await client.GetFromJsonAsync<List<PermissionInfo>>(
+                    "api/security/roles/permissions");
+
+            roles = loadedRoles ?? [];
+
+            permissionOptions = loadedPermissions ?? [];
+
+            var roleToSelect = roles.FirstOrDefault(
+                role => role.Id == previousRoleId);
+
+            roleToSelect ??= roles.FirstOrDefault();
+
+            if (roleToSelect is null)
+            {
+                selectedRole = null;
+                selectedPermissions.Clear();
+            }
+            else
+            {
+                SelectRole(roleToSelect);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to load roles.");
+
+            errorMessage = L["Roles.Error.Load"];
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void SelectRole(RoleInfo role)
+    {
+        selectedRole = role;
+
+        selectedPermissions = new HashSet<string>(
+            role.Permissions ?? [],
+            StringComparer.OrdinalIgnoreCase);
+
+        errorMessage = null;
+        successMessage = null;
+    }
+
+    private void ChangePermission(
+        string code,
+        ChangeEventArgs e)
+    {
+        if (IsAdministratorSelected || isBusy)
+            return;
+
+        var isChecked =
+            e.Value is bool value && value;
+
+        if (isChecked)
+        {
+            selectedPermissions.Add(code);
+        }
+        else
+        {
+            selectedPermissions.Remove(code);
+        }
+    }
+
+    private async Task CreateRoleAsync()
+    {
+        var name = newRoleName.Trim();
+
+        if (name.Length < 2 || isBusy)
+            return;
+
+        isBusy = true;
+        errorMessage = null;
+        successMessage = null;
+
+        try
+        {
+            using var client =
+                HttpClientFactory.CreateClient("NodivraApi");
+
+            using var response =
+                await client.PostAsJsonAsync(
+                    "api/security/roles",
+                    new { Name = name });
+
+            if (!response.IsSuccessStatusCode)
+            {
+                errorMessage =
+                    await GetApiErrorAsync(response);
+                return;
+            }
+
+            var createdRole =
+                await response.Content
+                    .ReadFromJsonAsync<RoleInfo>();
+
+            newRoleName = "";
+
+            await LoadAsync();
+
+            if (createdRole is not null)
+            {
+                var matchingRole = roles.FirstOrDefault(
+                    role => role.Id == createdRole.Id);
+
+                if (matchingRole is not null)
+                    SelectRole(matchingRole);
+            }
+
+            if (errorMessage is null)
+                successMessage = L["Roles.Created"];
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to create role.");
+
+            errorMessage = L["Roles.Error.Create"];
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task SavePermissionsAsync()
+    {
+        if (selectedRole is null ||
+            IsAdministratorSelected ||
+            isBusy)
+        {
+            return;
+        }
+
+        var roleId = selectedRole.Id;
+        var codes = selectedPermissions.ToArray();
+
+        isBusy = true;
+        errorMessage = null;
+        successMessage = null;
+
+        try
+        {
+            using var client =
+                HttpClientFactory.CreateClient("NodivraApi");
+
+            using var response =
+                await client.PutAsJsonAsync(
+                    $"api/security/roles/{roleId}/permissions",
+                    new { PermissionCodes = codes });
+
+            if (!response.IsSuccessStatusCode)
+            {
+                errorMessage =
+                    await GetApiErrorAsync(response);
+                return;
+            }
+
+            await LoadAsync();
+
+            if (errorMessage is null)
+                successMessage = L["Roles.Saved"];
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to save permissions.");
+
+            errorMessage = L["Roles.Error.Save"];
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task<string> GetApiErrorAsync(
+        HttpResponseMessage response)
+    {
+        try
+        {
+            var result =
+                await response.Content
+                    .ReadFromJsonAsync<ApiError>();
+
+            if (!string.IsNullOrWhiteSpace(result?.Code))
+            {
+                var translationKey =
+                    "Roles.Error." + result.Code;
+
+                return TranslateOrCode(
+                    translationKey,
+                    L["Roles.Error.Generic"]);
+            }
+        }
+        catch
+        {
+            // Response heeft geen herkend JSON-foutmodel.
+        }
+
+        return L["Roles.Error.Generic"];
+    }
+
+    private sealed class RoleInfo
+    {
+        public Guid Id { get; set; }
+        public string Name { get; set; } = "";
+        public bool IsSystem { get; set; }
+        public string[] Permissions { get; set; } = [];
+    }
+
+    private sealed class PermissionInfo
+    {
+        public string Code { get; set; } = "";
+        public string Section { get; set; } = "";
+        public string Kind { get; set; } = "";
+    }
+
+    private sealed class ApiError
+    {
+        public string Code { get; set; } = "";
+    }
+}

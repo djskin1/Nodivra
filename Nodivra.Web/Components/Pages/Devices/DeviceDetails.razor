@@ -3,9 +3,11 @@
 @using System.Net
 @using System.Net.Http.Json
 @using System.Globalization
+@using Microsoft.AspNetCore.Components
 @using Nodivra.Shared
 @using Nodivra.Web.Localization
 
+@inject NavigationManager Navigation
 @inject IHttpClientFactory HttpClientFactory
 @inject UiText L
 @inject ILogger<DeviceDetails> Logger
@@ -48,13 +50,74 @@
         </p>
     </div>
 
-    <button type="button"
-            class="nd-btn"
-            disabled="@isLoading"
-            @onclick="LoadDeviceAsync">
-        @L["Devices.Refresh"]
-    </button>
+    <div class="d-flex align-items-center gap-2">
+
+        <button type="button"
+                class="nd-btn"
+                disabled="@isLoading"
+                @onclick="LoadDeviceAsync">
+            @L["Devices.Refresh"]
+        </button>
+
+        @if (displayedDevice is not null)
+        {
+            <button type="button"
+                    class="btn btn-outline-danger"
+                    disabled="@(isLoading || isDeleting)"
+                    @onclick="OpenDeleteConfirmation">
+                @L["Devices.Delete"]
+            </button>
+        }
+
+    </div>
 </div>
+
+<!-- ================================================== -->
+<!-- DELETE CONFIRMATION -->
+<!-- ================================================== -->
+@if (showDeleteConfirmation && displayedDevice is not null)
+{
+    <section class="nd-panel mt-3">
+
+        <h3 class="nd-section-title">
+            @L["Devices.Delete"]
+        </h3>
+
+        <div class="nd-divider"></div>
+
+        <p>
+            @L["Devices.DeleteConfirm"]
+            <strong>@displayedDevice.ComputerName</strong>?
+        </p>
+
+        <div class="d-flex gap-2 mt-3">
+
+            <button type="button"
+                    class="btn btn-danger"
+                    disabled="@isDeleting"
+                    @onclick="DeleteDeviceAsync">
+                @L["Devices.Delete"]
+            </button>
+
+            <button type="button"
+                    class="nd-btn"
+                    disabled="@isDeleting"
+                    @onclick="CancelDeleteConfirmation">
+                @L["Devices.Cancel"]
+            </button>
+
+        </div>
+
+        @if (deleteFailed)
+        {
+            <div class="alert alert-danger mt-3"
+                 role="alert">
+                @L["Devices.DeleteFailed"]
+            </div>
+        }
+
+    </section>
+}
 
 <!-- ================================================== -->
 <!-- LOADING / ERRORS -->
@@ -63,11 +126,13 @@
 {
     <div class="nd-panel">
         <div class="d-flex align-items-center gap-3">
+
             <div class="spinner-border spinner-border-sm"
                  role="status">
             </div>
 
             <span>@L["Devices.Loading"]</span>
+
         </div>
     </div>
 }
@@ -90,6 +155,7 @@ else if (displayedDevice is not null)
     <!-- ================================================== -->
 
     <div class="nd-device-hero">
+
         <div class="nd-device-title">
 
             <div class="nd-device-icon">
@@ -128,7 +194,9 @@ else if (displayedDevice is not null)
 
                 </div>
             </div>
+
         </div>
+
     </div>
 
     <!-- ================================================== -->
@@ -140,6 +208,7 @@ else if (displayedDevice is not null)
         <!-- WINDOWS -->
 
         <section class="nd-panel">
+
             <h3 class="nd-section-title">
                 @L["Devices.OperatingSystem"]
             </h3>
@@ -147,6 +216,7 @@ else if (displayedDevice is not null)
             <div class="nd-divider"></div>
 
             <dl class="nd-facts">
+
                 <dt>@L["Devices.OperatingSystem"]</dt>
                 <dd>@displayedDevice.OperatingSystem</dd>
 
@@ -164,12 +234,15 @@ else if (displayedDevice is not null)
 
                 <dt>@L["Devices.LastHeartbeat"]</dt>
                 <dd>@FormatDate(displayedDevice.TimestampUtc)</dd>
+
             </dl>
+
         </section>
 
         <!-- PROCESSOR -->
 
         <section class="nd-panel">
+
             <h3 class="nd-section-title">
                 @L["Devices.Processor"]
             </h3>
@@ -181,6 +254,7 @@ else if (displayedDevice is not null)
                 @foreach (var cpu in displayedDevice.Processors)
                 {
                     <dl class="nd-facts">
+
                         <dt>@L["Devices.Model"]</dt>
                         <dd>@cpu.Name</dd>
 
@@ -189,6 +263,7 @@ else if (displayedDevice is not null)
 
                         <dt>@L["Devices.Threads"]</dt>
                         <dd>@cpu.Threads</dd>
+
                     </dl>
 
                     <div class="nd-divider"></div>
@@ -200,11 +275,13 @@ else if (displayedDevice is not null)
                     @L["Devices.NotAvailable"]
                 </p>
             }
+
         </section>
 
         <!-- MEMORY -->
 
         <section class="nd-panel">
+
             <h3 class="nd-section-title">
                 @L["Devices.Memory"]
             </h3>
@@ -226,6 +303,7 @@ else if (displayedDevice is not null)
                     <div class="nd-divider"></div>
 
                     <div class="nd-small-line">
+
                         <strong>
                             @FormatNumber(memory.SizeGiB) GiB
                         </strong>
@@ -233,11 +311,19 @@ else if (displayedDevice is not null)
                         <span>
                             @memory.SpeedMHz MHz
                         </span>
+
                     </div>
 
                     <div class="nd-small-line">
-                        <span>@L["Devices.PartNumber"]</span>
-                        <strong>@memory.PartNumber</strong>
+
+                        <span>
+                            @L["Devices.PartNumber"]
+                        </span>
+
+                        <strong>
+                            @memory.PartNumber
+                        </strong>
+
                     </div>
                 }
             }
@@ -247,11 +333,13 @@ else if (displayedDevice is not null)
                     @L["Devices.NotAvailable"]
                 </p>
             }
+
         </section>
 
         <!-- GPU -->
 
         <section class="nd-panel">
+
             <h3 class="nd-section-title">
                 @L["Devices.Gpu"]
             </h3>
@@ -273,6 +361,7 @@ else if (displayedDevice is not null)
                     @L["Devices.NotAvailable"]
                 </p>
             }
+
         </section>
 
     </div>
@@ -282,6 +371,7 @@ else if (displayedDevice is not null)
     <!-- ================================================== -->
 
     <section class="nd-panel mt-4">
+
         <h3 class="nd-section-title">
             @L["Devices.Storage"]
         </h3>
@@ -294,11 +384,13 @@ else if (displayedDevice is not null)
             @foreach (var storage in displayedDevice.StorageDevices)
             {
                 <div class="nd-small-line">
+
                     <strong>@storage.Model</strong>
 
                     <span>
                         @FormatNumber(storage.SizeGiB) GiB
                     </span>
+
                 </div>
             }
         }
@@ -317,14 +409,21 @@ else if (displayedDevice is not null)
                 <div class="mt-4">
 
                     <div class="nd-volume-heading">
-                        <strong>@volume.DriveLetter</strong>
+
+                        <strong>
+                            @volume.DriveLetter
+                        </strong>
 
                         <span class="nd-muted">
+
                             @L["Devices.FreeSpace"]:
+
                             @FormatNumber(volume.FreeGiB) GiB
                             /
                             @FormatNumber(volume.TotalGiB) GiB
+
                         </span>
+
                     </div>
 
                     <div class="nd-progress"
@@ -335,19 +434,25 @@ else if (displayedDevice is not null)
                          aria-valuemax="100">
 
                         <span style="@DiskUsageWidth(volume)"></span>
+
                     </div>
 
                     <div class="nd-stat-bottom">
-                        <span>@L["Devices.DiskUsage"]</span>
+
+                        <span>
+                            @L["Devices.DiskUsage"]
+                        </span>
 
                         <strong>
                             @FormatNumber(DiskUsage(volume))%
                         </strong>
+
                     </div>
 
                 </div>
             }
         }
+
     </section>
 
     <!-- ================================================== -->
@@ -359,6 +464,7 @@ else if (displayedDevice is not null)
         <!-- USER AND DOMAIN -->
 
         <section class="nd-panel">
+
             <h3 class="nd-section-title">
                 @L["Extended.Identity"]
             </h3>
@@ -366,11 +472,14 @@ else if (displayedDevice is not null)
             <div class="nd-divider"></div>
 
             <dl class="nd-facts">
+
                 <dt>@L["Extended.LastUser"]</dt>
                 <dd>@Value(info.LastSignedInUser)</dd>
 
                 <dt>@L["Extended.LastLogon"]</dt>
-                <dd>@FormatOptionalDate(info.LastInteractiveLogonUtc)</dd>
+                <dd>
+                    @FormatOptionalDate(info.LastInteractiveLogonUtc)
+                </dd>
 
                 <dt>@L["Extended.JoinType"]</dt>
                 <dd>
@@ -381,12 +490,15 @@ else if (displayedDevice is not null)
 
                 <dt>@L["Extended.Domain"]</dt>
                 <dd>@Value(info.DomainName)</dd>
+
             </dl>
+
         </section>
 
         <!-- HARDWARE DETAILS -->
 
         <section class="nd-panel">
+
             <h3 class="nd-section-title">
                 @L["Extended.Hardware"]
             </h3>
@@ -394,6 +506,7 @@ else if (displayedDevice is not null)
             <div class="nd-divider"></div>
 
             <dl class="nd-facts">
+
                 <dt>@L["Extended.Manufacturer"]</dt>
                 <dd>@Value(info.Manufacturer)</dd>
 
@@ -414,12 +527,15 @@ else if (displayedDevice is not null)
 
                 <dt>@L["Extended.BiosVersion"]</dt>
                 <dd>@Value(info.BiosVersion)</dd>
+
             </dl>
+
         </section>
 
         <!-- NETWORK -->
 
         <section class="nd-panel">
+
             <h3 class="nd-section-title">
                 @L["Extended.Network"]
             </h3>
@@ -430,6 +546,7 @@ else if (displayedDevice is not null)
 
                 <dt>@L["Extended.InternalIp"]</dt>
                 <dd>
+
                     @if (info.InternalIpv4Addresses is { Count: > 0 })
                     {
                         @foreach (var ip in info.InternalIpv4Addresses)
@@ -441,6 +558,7 @@ else if (displayedDevice is not null)
                     {
                         @L["Extended.Unknown"]
                     }
+
                 </dd>
 
                 <dt>@L["Extended.ApiObservedIp"]</dt>
@@ -448,12 +566,15 @@ else if (displayedDevice is not null)
 
                 <dt>@L["Extended.ExternalIp"]</dt>
                 <dd>@L["Extended.NotChecked"]</dd>
+
             </dl>
+
         </section>
 
-        <!-- SYSTEM / BOOT -->
+        <!-- SYSTEM STATUS -->
 
         <section class="nd-panel">
+
             <h3 class="nd-section-title">
                 @L["Extended.SystemStatus"]
             </h3>
@@ -461,26 +582,40 @@ else if (displayedDevice is not null)
             <div class="nd-divider"></div>
 
             <dl class="nd-facts">
+
                 <dt>@L["Extended.FirstSeen"]</dt>
-                <dd>@FormatOptionalDate(displayedDevice.FirstSeenUtc)</dd>
+                <dd>
+                    @FormatOptionalDate(displayedDevice.FirstSeenUtc)
+                </dd>
 
                 <dt>@L["Extended.LastBoot"]</dt>
-                <dd>@FormatOptionalDate(info.LastBootUtc)</dd>
+                <dd>
+                    @FormatOptionalDate(info.LastBootUtc)
+                </dd>
 
                 <dt>@L["Extended.RebootRequired"]</dt>
-                <dd>@BooleanText(info.RebootRequired)</dd>
+                <dd>
+                    @BooleanText(info.RebootRequired)
+                </dd>
 
                 <dt>@L["Extended.PatchStatus"]</dt>
-                <dd>@UpdateText(info.PatchStatus)</dd>
+                <dd>
+                    @UpdateText(info.PatchStatus)
+                </dd>
 
                 <dt>@L["Extended.SoftwareStatus"]</dt>
-                <dd>@UpdateText(info.SoftwareStatus)</dd>
+                <dd>
+                    @UpdateText(info.SoftwareStatus)
+                </dd>
+
             </dl>
+
         </section>
 
         <!-- ANTIVIRUS -->
 
         <section class="nd-panel">
+
             <h3 class="nd-section-title">
                 @L["Extended.Antivirus"]
             </h3>
@@ -491,6 +626,7 @@ else if (displayedDevice is not null)
 
                 <dt>@L["Extended.AntivirusProducts"]</dt>
                 <dd>
+
                     @if (info.Antivirus?.Products is { Count: > 0 })
                     {
                         @string.Join(", ", info.Antivirus.Products)
@@ -499,6 +635,7 @@ else if (displayedDevice is not null)
                     {
                         @L["Extended.Unknown"]
                     }
+
                 </dd>
 
                 <dt>@L["Extended.DefenderEnabled"]</dt>
@@ -519,6 +656,7 @@ else if (displayedDevice is not null)
 
                 <dt>@L["Extended.SignatureAge"]</dt>
                 <dd>
+
                     @if (info.Antivirus?.DefenderSignatureAgeDays is int age)
                     {
                         <span>
@@ -529,13 +667,17 @@ else if (displayedDevice is not null)
                     {
                         @L["Extended.Unknown"]
                     }
+
                 </dd>
+
             </dl>
+
         </section>
 
         <!-- FIREWALL -->
 
         <section class="nd-panel">
+
             <h3 class="nd-section-title">
                 @L["Extended.Firewall"]
             </h3>
@@ -551,13 +693,16 @@ else if (displayedDevice is not null)
             else
             {
                 <dl class="nd-facts">
+
                     @foreach (var profile in info.FirewallProfiles)
                     {
                         <dt>@profile.Name</dt>
                         <dd>@BooleanText(profile.Enabled)</dd>
                     }
+
                 </dl>
             }
+
         </section>
 
     </div>
@@ -569,14 +714,18 @@ else if (displayedDevice is not null)
     <details class="nd-panel mt-4">
 
         <summary class="nd-section-title">
+
             @L["Extended.InstalledApps"]
             (@(info.InstalledApplications?.Count ?? 0))
+
         </summary>
 
         <div class="nd-divider"></div>
 
         <div class="nd-table-wrap">
+
             <table class="nd-table">
+
                 <thead>
                     <tr>
                         <th>@L["Extended.AppName"]</th>
@@ -587,20 +736,29 @@ else if (displayedDevice is not null)
                 </thead>
 
                 <tbody>
+
                     @if (info.InstalledApplications is not null)
                     {
                         @foreach (var app in info.InstalledApplications)
                         {
                             <tr>
+
                                 <td>@app.Name</td>
+
                                 <td>@Value(app.Version)</td>
+
                                 <td>@Value(app.Publisher)</td>
+
                                 <td>@UpdateText(app.UpdateStatus)</td>
+
                             </tr>
                         }
                     }
+
                 </tbody>
+
             </table>
+
         </div>
 
     </details>
@@ -612,14 +770,18 @@ else if (displayedDevice is not null)
     <details class="nd-panel mt-4">
 
         <summary class="nd-section-title">
+
             @L["Extended.Processes"]
             (@(info.RunningProcesses?.Count ?? 0))
+
         </summary>
 
         <div class="nd-divider"></div>
 
         <div class="nd-table-wrap">
+
             <table class="nd-table">
+
                 <thead>
                     <tr>
                         <th>@L["Extended.ProcessName"]</th>
@@ -628,6 +790,7 @@ else if (displayedDevice is not null)
                 </thead>
 
                 <tbody>
+
                     @if (info.RunningProcesses is not null)
                     {
                         @foreach (var process in info.RunningProcesses)
@@ -638,8 +801,11 @@ else if (displayedDevice is not null)
                             </tr>
                         }
                     }
+
                 </tbody>
+
             </table>
+
         </div>
 
     </details>
@@ -653,6 +819,7 @@ else if (displayedDevice is not null)
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
 
             <div>
+
                 <h3 class="nd-section-title">
                     @L["EventLogs.Title"]
                 </h3>
@@ -660,11 +827,11 @@ else if (displayedDevice is not null)
                 <p class="nd-muted">
                     @L["EventLogs.Last24Hours"]
                 </p>
+
             </div>
 
-            <!-- EVENT LEVEL FILTER -->
-
             <div>
+
                 <label class="form-label"
                        for="nodivra-event-level">
                     @L["EventLogs.Filter"]
@@ -691,7 +858,9 @@ else if (displayedDevice is not null)
                     </option>
 
                 </select>
+
             </div>
+
         </div>
 
         <div class="nd-divider"></div>
@@ -712,7 +881,8 @@ else if (displayedDevice is not null)
         {
             @if (info.WindowsEventsStatus == "Partial")
             {
-                <div class="alert alert-warning" role="alert">
+                <div class="alert alert-warning"
+                     role="alert">
                     @L["EventLogs.Partial"]
                 </div>
             }
@@ -734,6 +904,7 @@ else if (displayedDevice is not null)
                     <details class="border rounded p-3 mb-2">
 
                         <summary>
+
                             <span class="@(entry.Level == "Warning"
                                   ? "badge bg-warning text-dark"
                                   : "badge bg-danger")">
@@ -753,13 +924,13 @@ else if (displayedDevice is not null)
                             <span class="nd-muted ms-2">
                                 @FormatEventDate(entry.TimeCreatedUtc)
                             </span>
-                        </summary>
 
-                        <!-- EVENT DETAILS -->
+                        </summary>
 
                         <div class="mt-3">
 
                             <dl class="nd-facts">
+
                                 <dt>@L["EventLogs.LogName"]</dt>
                                 <dd>@entry.LogName</dd>
 
@@ -771,14 +942,17 @@ else if (displayedDevice is not null)
 
                                 <dt>Record ID</dt>
                                 <dd>@entry.RecordId</dd>
+
                             </dl>
 
                             <div class="nd-divider"></div>
 
                             <div style="white-space: pre-wrap; overflow-wrap: anywhere;">
+
                                 @(string.IsNullOrWhiteSpace(entry.Message)
                                     ? L["EventLogs.NoDescription"]
                                     : entry.Message)
+
                             </div>
 
                         </div>
@@ -801,9 +975,11 @@ else if (displayedDevice is not null)
 else
 {
     <div class="nd-panel">
+
         <p class="nd-muted">
             @L["Devices.NotAvailable"]
         </p>
+
     </div>
 }
 
@@ -823,8 +999,74 @@ else
 
     private string? errorCode;
 
-    // Windows Event Log filter
     private string selectedEventLevel = "All";
+
+    // ==================================================
+    // DELETE DEVICE
+    // ==================================================
+
+    private bool showDeleteConfirmation;
+    private bool isDeleting;
+    private bool deleteFailed;
+
+    private void OpenDeleteConfirmation()
+    {
+        deleteFailed = false;
+        showDeleteConfirmation = true;
+    }
+
+    private void CancelDeleteConfirmation()
+    {
+        showDeleteConfirmation = false;
+        deleteFailed = false;
+    }
+
+    private async Task DeleteDeviceAsync()
+    {
+        if (device is null || isDeleting)
+            return;
+
+        isDeleting = true;
+        deleteFailed = false;
+
+        try
+        {
+            using var client =
+                HttpClientFactory.CreateClient("NodivraApi");
+
+            var url = "api/devices/" +
+                Uri.EscapeDataString(device.ComputerName);
+
+            using var response =
+                await client.DeleteAsync(url);
+
+            if (response.IsSuccessStatusCode)
+            {
+                Navigation.NavigateTo("/devices");
+                return;
+            }
+
+            Logger.LogWarning(
+                "Deleting device {ComputerName} failed: HTTP {StatusCode}",
+                device.ComputerName,
+                (int)response.StatusCode);
+
+            deleteFailed = true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to delete device {ComputerName}",
+                device.ComputerName);
+
+            deleteFailed = true;
+        }
+        finally
+        {
+            isDeleting = false;
+        }
+    }
 
     // ==================================================
     // INITIALIZATION
@@ -864,6 +1106,9 @@ else
         notFound = false;
         errorCode = null;
         device = null;
+
+        showDeleteConfirmation = false;
+        deleteFailed = false;
 
         try
         {
@@ -1087,4 +1332,5 @@ else
                 "0.##",
                 CultureInfo.InvariantCulture) + "%";
     }
+}
 }
