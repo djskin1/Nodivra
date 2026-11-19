@@ -338,30 +338,48 @@
         cursor: pointer;
     }
 
-.nd-language-control {
-    display: flex;
+.nd-shell .nd-language-control {
+    display: inline-flex;
     align-items: center;
-    gap: 6px;
-    height: 40px;
-    padding: 0 9px;
-    background: var(--nd-panel-alt);
-    border: 1px solid var(--nd-line);
-    border-radius: 10px;
+    gap: 8px;
+    width: max-content;
+    max-width: 100%;
+    min-height: 40px;
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 
-    .nd-language-control select {
-        max-width: 100px;
+    .nd-shell .nd-language-control > svg,
+    .nd-shell .nd-language-control > span {
+        flex: 0 0 auto;
+    }
+
+    .nd-shell .nd-language-control select {
+        width: max-content;
+        max-width: none;
+        min-width: 0;
+        padding: 0 6px 0 0;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
         color: var(--nd-text);
         background: transparent;
         border: 0;
         outline: 0;
+        white-space: nowrap;
         cursor: pointer;
     }
 
-        .nd-language-control select option {
-            background: var(--nd-panel);
-            color: var(--nd-text);
-        }
+    .nd-shell .nd-language-control:focus-within {
+        border-color: var(--nd-accent);
+    }
+
+    .nd-shell .nd-language-control select option {
+        padding: 8px 12px;
+        background: var(--nd-panel);
+        color: var(--nd-text);
+    }
+
 
 .nd-user {
     display: flex;
@@ -803,6 +821,219 @@
     cursor: not-allowed;
 }
 
+
+/* =====================================================
+   NODIVRA LOGIN - ZELFSTANDIGE LAYOUT
+   Geen MainLayout, sidebar of zoekfunctie
+   ===================================================== */
+
+.nd-shell.nd-login-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: 0;
+    margin: 0;
+    background: var(--nd-bg);
+    color: var(--nd-text);
+}
+
+.nd-login-layout .nd-login-workspace {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-width: 0;
+    min-height: 100dvh;
+}
+
+.nd-login-layout .nd-login-topbar {
+    width: 100%;
+    flex-shrink: 0;
+}
+
+    .nd-login-layout .nd-login-topbar .nd-top-actions {
+        margin-left: auto;
+    }
+
+.nd-login-layout .nd-login-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 36px 20px;
+}
+
+.nd-login-layout .nd-login-container {
+    width: 100%;
+    max-width: 440px;
+    min-width: 0;
+    margin: 0 auto;
+}
+
+.nd-login-layout .nd-login-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin-bottom: 28px;
+}
+
+.nd-login-layout .nd-login-logo {
+    display: block;
+    width: 58px;
+    height: 58px;
+    object-fit: contain;
+    flex-shrink: 0;
+}
+
+.nd-login-layout .nd-login-brand-text {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+    .nd-login-layout .nd-login-brand-text strong {
+        font-size: 26px;
+        font-weight: 800;
+        color: var(--nd-text);
+    }
+
+    .nd-login-layout .nd-login-brand-text span {
+        font-size: 12px;
+        color: var(--nd-muted);
+    }
+
+.nd-login-layout .nd-login-form-container {
+    width: 100%;
+    min-width: 0;
+}
+
+    .nd-login-layout .nd-login-form-container > .nd-panel {
+        width: 100%;
+        max-width: none;
+        margin: 0;
+    }
+
+    .nd-login-layout .nd-login-form-container form {
+        width: 100%;
+    }
+
+    .nd-login-layout .nd-login-form-container input {
+        max-width: 100%;
+        min-width: 0;
+        font-size: 16px;
+    }
+
+    .nd-login-layout .nd-login-form-container button[type="submit"] {
+        min-height: 46px;
+    }
+
+/* =====================================================
+   TABLET
+   ===================================================== */
+
+@media (max-width: 960px) {
+
+    .nd-login-layout .nd-login-content {
+        padding: 28px 20px;
+    }
+}
+
+/* =====================================================
+   MOBIEL
+   ===================================================== */
+
+@media (max-width: 650px) {
+
+    .nd-login-layout .nd-login-topbar {
+        flex-wrap: nowrap;
+        gap: 10px;
+        padding: 12px 14px;
+    }
+
+    .nd-login-layout .nd-top-left {
+        width: auto;
+        min-width: 0;
+    }
+
+    .nd-login-layout .nd-top-actions {
+        width: auto;
+        min-width: 0;
+        flex-shrink: 0;
+    }
+
+    .nd-login-layout .nd-heading strong {
+        font-size: 13px;
+    }
+
+    .nd-login-layout .nd-heading small {
+        display: none;
+    }
+
+    .nd-login-layout .nd-login-content {
+        align-items: flex-start;
+        padding: 30px 14px 24px;
+    }
+
+    .nd-login-layout .nd-login-brand {
+        gap: 10px;
+        margin-bottom: 22px;
+    }
+
+    .nd-login-layout .nd-login-logo {
+        width: 48px;
+        height: 48px;
+    }
+
+    .nd-login-layout .nd-login-brand-text strong {
+        font-size: 22px;
+    }
+
+    .nd-login-layout .nd-login-form-container button[type="submit"] {
+        width: 100%;
+    }
+}
+
+/* =====================================================
+   KLEINE MOBIELE SCHERMEN
+   ===================================================== */
+
+@media (max-width: 380px) {
+
+    .nd-login-layout .nd-login-topbar {
+        padding: 10px;
+    }
+
+    .nd-login-layout .nd-login-content {
+        padding: 22px 12px;
+    }
+
+    .nd-login-layout .nd-login-logo {
+        width: 42px;
+        height: 42px;
+    }
+}
+
+/* =====================================================
+   LIGGENDE TELEFOON / LAGE SCHERMHOOGTE
+   ===================================================== */
+
+@media (max-height: 550px) {
+
+    .nd-login-layout .nd-login-content {
+        align-items: flex-start;
+        padding-top: 16px;
+        padding-bottom: 16px;
+    }
+}
+
+
 /* =====================================================
    TABLET / MOBILE
    ===================================================== */
@@ -867,6 +1098,27 @@
 }
 
 @media (max-width: 650px) {
+
+    /* Login: sluit aan op het bestaande NODIVRA mobiele breakpoint. */
+    .nd-shell.nd-login-layout {
+        align-items: flex-start;
+        padding: 28px 14px 20px;
+    }
+
+    .nd-login-layout .nd-login-brand {
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+
+    .nd-login-layout .nd-login-logo {
+        width: 48px;
+        height: 48px;
+    }
+
+    .nd-login-layout button[type="submit"] {
+        width: 100%;
+    }
+
     .nd-topbar {
         flex-wrap: wrap;
     }

@@ -329,5 +329,14 @@
   "Roles.Preview.PagesCount": "Accessible menu pages",
   "Roles.Preview.UnsavedChanges": "There are unsaved changes. The menu preview continues to show the saved permissions.",
 
-  "Common.Refresh": "Refresh"
+  "Common.Refresh": "Refresh",
+
+  "Login.Title": "Sign in to NODIVRA",
+  "Login.UserName": "Username",
+  "Login.Password": "Password",
+  "Login.SignIn": "Sign in",
+  "Login.Invalid": "Invalid username or password.",
+  "Login.SignOut": "Sign out",
+  "Login.UserNamePlaceholder": "Enter your username",
+  "Login.PasswordPlaceholder": "Enter your password"
 }

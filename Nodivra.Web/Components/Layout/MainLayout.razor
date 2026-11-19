@@ -1,6 +1,7 @@
 ﻿@inherits LayoutComponentBase
 @implements IAsyncDisposable
 
+@using System.Linq
 @using Nodivra.Web.Localization
 @using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.AspNetCore.Components.Routing
@@ -10,6 +11,7 @@
 @inject UiText L
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Hosting
 
 <div class="nd-shell"
      data-nv-theme="@(darkMode ? "dark" : "light")"
@@ -204,24 +206,119 @@
                 </div>
 
                 <!-- ================================================== -->
-                <!-- LANGUAGE -->
+                <!-- DYNAMIC LANGUAGE SELECTOR -->
                 <!-- ================================================== -->
 
                 <div class="nd-language-control">
 
-                    <NavIcon Name="language" />
+                    <!-- NEDERLANDSE VLAG -->
+                    @if (IsDutch)
+                    {
+                        <svg width="26"
+                             height="18"
+                             viewBox="0 0 30 20"
+                             role="img"
+                             aria-label="Nederland">
+
+                            <rect width="30"
+                                  height="7"
+                                  y="0"
+                                  fill="#AE1C28" />
+
+                            <rect width="30"
+                                  height="7"
+                                  y="7"
+                                  fill="#FFFFFF" />
+
+                            <rect width="30"
+                                  height="6"
+                                  y="14"
+                                  fill="#21468B" />
+
+                        </svg>
+                    }
+
+                    <!-- AMERIKAANSE VLAG -->
+                    @if (IsEnglish)
+                    {
+                        <svg width="26"
+                             height="18"
+                             viewBox="0 0 38 20"
+                             role="img"
+                             aria-label="United States">
+
+                            <rect width="38"
+                                  height="20"
+                                  fill="#FFFFFF" />
+
+                            <path d="M0 0H38V1.54H0Z
+                            M0 3.08H38V4.62H0Z
+                            M0 6.16H38V7.70H0Z
+                            M0 9.24H38V10.78H0Z
+                            M0 12.32H38V13.86H0Z
+                            M0 15.40H38V16.94H0Z
+                            M0 18.48H38V20H0Z"
+                                  fill="#B22234" />
+
+                            <rect width="15.2"
+                                  height="10.78"
+                                  fill="#3C3B6E" />
+
+                            <g fill="#FFFFFF">
+
+                                <circle cx="2" cy="1.5" r=".5" />
+                                <circle cx="5" cy="1.5" r=".5" />
+                                <circle cx="8" cy="1.5" r=".5" />
+                                <circle cx="11" cy="1.5" r=".5" />
+                                <circle cx="14" cy="1.5" r=".5" />
+
+                                <circle cx="3.5" cy="3.5" r=".5" />
+                                <circle cx="6.5" cy="3.5" r=".5" />
+                                <circle cx="9.5" cy="3.5" r=".5" />
+                                <circle cx="12.5" cy="3.5" r=".5" />
+
+                                <circle cx="2" cy="5.5" r=".5" />
+                                <circle cx="5" cy="5.5" r=".5" />
+                                <circle cx="8" cy="5.5" r=".5" />
+                                <circle cx="11" cy="5.5" r=".5" />
+                                <circle cx="14" cy="5.5" r=".5" />
+
+                                <circle cx="3.5" cy="7.5" r=".5" />
+                                <circle cx="6.5" cy="7.5" r=".5" />
+                                <circle cx="9.5" cy="7.5" r=".5" />
+                                <circle cx="12.5" cy="7.5" r=".5" />
+
+                                <circle cx="2" cy="9.5" r=".5" />
+                                <circle cx="5" cy="9.5" r=".5" />
+                                <circle cx="8" cy="9.5" r=".5" />
+                                <circle cx="11" cy="9.5" r=".5" />
+                                <circle cx="14" cy="9.5" r=".5" />
+
+                            </g>
+
+                        </svg>
+                    }
+
+                    <!-- VLAG VOOR ANDERE TALEN -->
+                    @if (!IsDutch && !IsEnglish)
+                    {
+                        <span aria-hidden="true">
+                            @CurrentLanguageFlag
+                        </span>
+                    }
+
+                    <!-- DYNAMISCHE TALEN -->
 
                     <select value="@L.Language"
                             aria-label="@(L["App.Language"])"
                             @onchange="ChangeLanguage">
 
-                        <option value="nl-NL">
-                            @L["Language.Dutch"]
-                        </option>
-
-                        <option value="en-US">
-                            @L["Language.English"]
-                        </option>
+                        @foreach (var language in languages)
+                        {
+                            <option value="@language.Code">
+                                @language.Flag @language.Name
+                            </option>
+                        }
 
                     </select>
 
@@ -313,6 +410,32 @@
     private IJSObjectReference? preferencesModule;
 
     // ==================================================
+    // DYNAMIC LANGUAGES
+    // ==================================================
+
+    private IReadOnlyList<UiLanguageOption> languages = [];
+
+    private bool IsDutch =>
+        string.Equals(
+            L.Language,
+            "nl-NL",
+            StringComparison.OrdinalIgnoreCase);
+
+    private bool IsEnglish =>
+        string.Equals(
+            L.Language,
+            "en-US",
+            StringComparison.OrdinalIgnoreCase);
+
+    private string CurrentLanguageFlag =>
+        languages.FirstOrDefault(language =>
+            string.Equals(
+                language.Code,
+                L.Language,
+                StringComparison.OrdinalIgnoreCase))
+        ?.Flag ?? "🌐";
+
+    // ==================================================
     // VERSION
     // ==================================================
 
@@ -326,6 +449,9 @@
 
     protected override void OnInitialized()
     {
+        languages = UiLanguageCatalog.Discover(
+            Hosting.ContentRootPath);
+
         Navigation.LocationChanged += OnLocationChanged;
     }
 
@@ -356,7 +482,12 @@
 
             darkMode = theme == "dark";
 
-            L.SetLanguage(language);
+            if (UiLanguageCatalog.IsSupported(
+                    languages,
+                    language))
+            {
+                L.SetLanguage(language);
+            }
 
             StateHasChanged();
         }
@@ -405,16 +536,20 @@
     {
         var language = args.Value?.ToString();
 
-        if (language is not ("nl-NL" or "en-US"))
+        if (!UiLanguageCatalog.IsSupported(
+                languages,
+                language))
+        {
             return;
+        }
 
-        L.SetLanguage(language);
+        L.SetLanguage(language!);
 
         if (preferencesModule is not null)
         {
             await preferencesModule.InvokeVoidAsync(
                 "setLanguage",
-                language);
+                language!);
         }
     }
 

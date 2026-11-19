@@ -1,4 +1,5 @@
 ﻿@page "/login"
+@layout Nodivra.Web.Components.Layout.LoginLayout
 
 @using Microsoft.AspNetCore.Authorization
 @using Nodivra.Web.Localization
@@ -8,10 +9,9 @@
 @inject UiText L
 @inject NavigationManager Navigation
 
-<PageTitle>@L["Brand.Name"] - @L["Login.Title"]</PageTitle>
+<PageTitle>@L["App.Title"] - @L["Login.Title"]</PageTitle>
 
-<section class="nd-panel"
-         style="max-width:440px;margin:40px auto;">
+<section class="nd-panel">
 
     <h1 class="nd-page-title">
         @L["Login.Title"]
@@ -19,44 +19,171 @@
 
     @if (InvalidLogin)
     {
-        <div class="alert alert-danger mt-3" role="alert">
+        <div class="alert alert-danger mt-3"
+             role="alert">
+
+            <svg width="19"
+                 height="19"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="2"
+                 stroke-linecap="round"
+                 stroke-linejoin="round"
+                 aria-hidden="true"
+                 style="vertical-align:middle;margin-right:8px;">
+
+                <circle cx="12" cy="12" r="10" />
+                <path d="M12 7v6" />
+                <path d="M12 17h.01" />
+
+            </svg>
+
             @L["Login.Invalid"]
+
         </div>
     }
 
-    <form method="post" action="/security/login">
+    <form method="post"
+          action="/security/login">
 
         <AntiforgeryToken />
 
-        <div class="mt-3">
-            <label class="form-label" for="nd-username">
+        <!-- GEBRUIKERSNAAM -->
+
+        <div class="nd-field">
+
+            <label for="nd-username">
                 @L["Login.UserName"]
             </label>
 
-            <input id="nd-username"
-                   name="UserName"
-                   class="form-control"
-                   type="text"
-                   autocomplete="username"
-                   maxlength="100"
-                   required />
+            <div class="nd-input-wrap">
+
+                <svg width="19"
+                     height="19"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+
+                    <circle cx="12" cy="8" r="4" />
+
+                    <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+
+                </svg>
+
+                <input id="nd-username"
+                       name="UserName"
+                       type="text"
+                       placeholder="@L["Login.UserNamePlaceholder"]"
+                       autocomplete="username"
+                       maxlength="100"
+                       autocapitalize="none"
+                       spellcheck="false"
+                       required />
+
+            </div>
+
         </div>
 
-        <div class="mt-3">
-            <label class="form-label" for="nd-password">
+        <!-- WACHTWOORD -->
+
+        <div class="nd-field">
+
+            <label for="nd-password">
                 @L["Login.Password"]
             </label>
 
-            <input id="nd-password"
-                   name="Password"
-                   class="form-control"
-                   type="password"
-                   autocomplete="current-password"
-                   required />
+            <div class="nd-input-wrap">
+
+                <svg width="19"
+                     height="19"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+
+                    <rect x="4"
+                          y="10"
+                          width="16"
+                          height="11"
+                          rx="2" />
+
+                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+
+                </svg>
+
+                <input id="nd-password"
+                       name="Password"
+                       type="password"
+                       placeholder="@L["Login.PasswordPlaceholder"]"
+                       autocomplete="current-password"
+                       required />
+
+                <!-- WACHTWOORD TONEN / VERBERGEN -->
+
+                <button type="button"
+                        class="nd-icon-button"
+                        aria-controls="nd-password"
+                        aria-label="@L["Login.Password"]"
+                        title="@L["Login.Password"]"
+                        onclick="
+                    var input = document.getElementById('nd-password');
+
+                    if (input) {
+                    var isHidden = input.getAttribute('type') === 'password';
+
+                    input.setAttribute(
+                    'type',
+                    isHidden ? 'text' : 'password'
+                    );
+
+                    document.getElementById('nd-password-toggle')
+                    ?.setAttribute(
+                    'aria-pressed',
+                    String(isHidden)
+                    );
+                    }
+                    "
+                        id="nd-password-toggle"
+                        aria-pressed="false">
+
+                    <svg width="19"
+                         height="19"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         stroke-linejoin="round"
+                         aria-hidden="true">
+
+                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+
+                        <circle cx="12" cy="12" r="3" />
+
+                    </svg>
+
+                </button>
+
+            </div>
+
         </div>
 
-        <button type="submit" class="nd-btn mt-4">
+        <!-- INLOGGEN -->
+
+        <button type="submit"
+                class="nd-btn"
+                style="width:100%;min-height:46px;">
+
             @L["Login.SignIn"]
+
         </button>
 
     </form>
@@ -64,9 +191,13 @@
 </section>
 
 @code {
+
+    // Oorspronkelijke foutafhandeling herstellen.
+
     private bool InvalidLogin =>
         new Uri(Navigation.Uri)
             .Query.Contains(
                 "invalid=1",
                 StringComparison.OrdinalIgnoreCase);
+
 }

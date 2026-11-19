@@ -330,5 +330,14 @@
   "Roles.Preview.PagesCount": "Toegankelijke menupagina's",
   "Roles.Preview.UnsavedChanges": "Er zijn nog niet opgeslagen wijzigingen. Het menuvoorbeeld blijft de opgeslagen rechten tonen.",
 
-  "Common.Refresh": "Vernieuwen"
+  "Common.Refresh": "Vernieuwen",
+
+  "Login.Title": "Inloggen bij NODIVRA",
+  "Login.UserName": "Gebruikersnaam",
+  "Login.Password": "Wachtwoord",
+  "Login.SignIn": "Inloggen",
+  "Login.Invalid": "Ongeldige gebruikersnaam of wachtwoord.",
+  "Login.SignOut": "Uitloggen",
+  "Login.UserNamePlaceholder": "Voer je gebruikersnaam in",
+  "Login.PasswordPlaceholder": "Voer je wachtwoord in"
 }

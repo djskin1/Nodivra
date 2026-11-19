@@ -6,7 +6,9 @@
 @using Microsoft.AspNetCore.Components
 @using Nodivra.Shared
 @using Nodivra.Web.Localization
+@using Nodivra.Web.Security
 
+@inject NodivraApiClient Api
 @inject NavigationManager Navigation
 @inject IHttpClientFactory HttpClientFactory
 @inject UiText L
@@ -1031,8 +1033,7 @@ else
 
         try
         {
-            using var client =
-                HttpClientFactory.CreateClient("NodivraApi");
+            using var client = await Api.CreateAsync();
 
             var url = "api/devices/" +
                 Uri.EscapeDataString(device.ComputerName);
@@ -1112,8 +1113,7 @@ else
 
         try
         {
-            using var client =
-                HttpClientFactory.CreateClient("NodivraApi");
+            using var client = await Api.CreateAsync();
 
             var url = "api/devices/" +
                 Uri.EscapeDataString(ComputerName);

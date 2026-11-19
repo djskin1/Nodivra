@@ -1,0 +1,305 @@
+﻿@inherits LayoutComponentBase
+
+@using System
+@using System.Linq
+@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.WebUtilities
+@using Nodivra.Web.Localization
+
+@inject NavigationManager Navigation
+@inject UiText L
+@inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Hosting
+
+<div class="nd-shell nd-login-layout"
+     data-nv-theme="@theme">
+
+    <div class="nd-workspace nd-login-workspace">
+
+        <header class="nd-topbar nd-login-topbar">
+
+            <div class="nd-top-left">
+                <div class="nd-heading">
+                    <strong>@L["App.Title"]</strong>
+                    <small>@L["App.Subtitle"]</small>
+                </div>
+            </div>
+
+            <div class="nd-top-actions">
+
+                <!-- TAALKEUZE MET LANDVLAG -->
+
+                <form method="get"
+                      action="/login"
+                      id="ndLoginLanguage"
+                      data-enhance="false"
+                      class="nd-language-control">
+
+                    <input type="hidden"
+                           name="theme"
+                           value="@theme" />
+
+                    @if (IsDutch)
+                    {
+                        <svg width="26"
+                             height="18"
+                             viewBox="0 0 30 20"
+                             role="img"
+                             aria-label="Nederland"
+                             style="flex-shrink:0;border-radius:2px">
+
+                            <rect width="30" height="7"
+                                  y="0" fill="#AE1C28" />
+                            <rect width="30" height="7"
+                                  y="7" fill="#FFFFFF" />
+                            <rect width="30" height="6"
+                                  y="14" fill="#21468B" />
+
+                        </svg>
+                    }
+
+                    @if (IsEnglish)
+                    {
+                        <svg width="26"
+                             height="18"
+                             viewBox="0 0 38 20"
+                             role="img"
+                             aria-label="United States"
+                             style="flex-shrink:0;border-radius:2px">
+
+                            <rect width="38"
+                                  height="20"
+                                  fill="#FFFFFF" />
+
+                            <path d="M0 0H38V1.54H0Z
+                            M0 3.08H38V4.62H0Z
+                            M0 6.16H38V7.70H0Z
+                            M0 9.24H38V10.78H0Z
+                            M0 12.32H38V13.86H0Z
+                            M0 15.40H38V16.94H0Z
+                            M0 18.48H38V20H0Z"
+                                  fill="#B22234" />
+
+                            <rect width="15.2"
+                                  height="10.78"
+                                  fill="#3C3B6E" />
+
+                            <g fill="#FFFFFF">
+                                <circle cx="2" cy="1.5" r=".5" />
+                                <circle cx="5" cy="1.5" r=".5" />
+                                <circle cx="8" cy="1.5" r=".5" />
+                                <circle cx="11" cy="1.5" r=".5" />
+                                <circle cx="14" cy="1.5" r=".5" />
+
+                                <circle cx="3.5" cy="3.5" r=".5" />
+                                <circle cx="6.5" cy="3.5" r=".5" />
+                                <circle cx="9.5" cy="3.5" r=".5" />
+                                <circle cx="12.5" cy="3.5" r=".5" />
+
+                                <circle cx="2" cy="5.5" r=".5" />
+                                <circle cx="5" cy="5.5" r=".5" />
+                                <circle cx="8" cy="5.5" r=".5" />
+                                <circle cx="11" cy="5.5" r=".5" />
+                                <circle cx="14" cy="5.5" r=".5" />
+
+                                <circle cx="3.5" cy="7.5" r=".5" />
+                                <circle cx="6.5" cy="7.5" r=".5" />
+                                <circle cx="9.5" cy="7.5" r=".5" />
+                                <circle cx="12.5" cy="7.5" r=".5" />
+
+                                <circle cx="2" cy="9.5" r=".5" />
+                                <circle cx="5" cy="9.5" r=".5" />
+                                <circle cx="8" cy="9.5" r=".5" />
+                                <circle cx="11" cy="9.5" r=".5" />
+                                <circle cx="14" cy="9.5" r=".5" />
+                            </g>
+
+                        </svg>
+                    }
+
+                    @if (!IsDutch && !IsEnglish)
+                    {
+                        <span aria-hidden="true"
+                              style="font-size:23px;line-height:1;flex-shrink:0">
+                            @CurrentLanguageFlag
+                        </span>
+                    }
+
+                    <select name="lang"
+                            aria-label="Language / Taal"
+                            onchange="document.forms.namedItem('ndLoginLanguage')?.requestSubmit()">
+
+                        @foreach (var language in languages)
+                        {
+                            <option value="@language.Code"
+                                    selected="@(string.Equals(
+                                        L.Language,
+                                        language.Code,
+                                        StringComparison.OrdinalIgnoreCase))">
+                                @language.Flag @language.Name
+                            </option>
+                        }
+
+                    </select>
+
+                    <noscript>
+                        <button type="submit">OK</button>
+                    </noscript>
+
+                </form>
+
+                <!-- LIGHT / DARK MODE -->
+
+                <form method="get"
+                      action="/login"
+                      data-enhance="false">
+
+                    <input type="hidden"
+                           name="lang"
+                           value="@L.Language" />
+
+                    <button type="submit"
+                            name="theme"
+                            value="@(theme == "dark" ? "light" : "dark")"
+                            class="nd-icon-button"
+                            aria-label="Theme / Thema"
+                            title="@(theme == "dark" ? "Light mode" : "Dark mode")">
+
+                        @if (theme == "dark")
+                        {
+                            <svg width="20"
+                                 height="20"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true">
+
+                                <circle cx="12" cy="12" r="4" />
+                                <path d="M12 2v2m0 16v2M4 4l2 2m12 12 2 2M2 12h2m16 0h2M4 20l2-2M18 6l2-2" />
+                            </svg>
+                        }
+                        else
+                        {
+                            <svg width="20"
+                                 height="20"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 aria-hidden="true">
+
+                                <path d="M20.9 12.5A9 9 0 0 1 11.5 3.1 9 9 0 1 0 20.9 12.5Z" />
+                            </svg>
+                        }
+
+                    </button>
+
+                </form>
+
+            </div>
+
+        </header>
+
+        <!-- LOGINFORMULIER -->
+
+        <main class="nd-content nd-login-content">
+
+            <div class="nd-login-container">
+
+                <div class="nd-login-brand">
+
+                    <img src="/assets/nodivra/nodivra-favicon.svg"
+                         alt=""
+                         class="nd-login-logo" />
+
+                    <div class="nd-login-brand-text">
+                        <strong>@L["App.Title"]</strong>
+                        <span>@L["App.Subtitle"]</span>
+                    </div>
+
+                </div>
+
+                <div class="nd-login-form-container">
+                    @Body
+                </div>
+
+            </div>
+
+        </main>
+
+    </div>
+
+</div>
+
+@code {
+
+    private string theme = "dark";
+
+    private IReadOnlyList<UiLanguageOption> languages = [];
+
+    private bool IsDutch =>
+        string.Equals(
+            L.Language,
+            "nl-NL",
+            StringComparison.OrdinalIgnoreCase);
+
+    private bool IsEnglish =>
+        string.Equals(
+            L.Language,
+            "en-US",
+            StringComparison.OrdinalIgnoreCase);
+
+    private string CurrentLanguageFlag =>
+        languages.FirstOrDefault(language =>
+            string.Equals(
+                language.Code,
+                L.Language,
+                StringComparison.OrdinalIgnoreCase))
+        ?.Flag ?? "🌐";
+
+    protected override void OnInitialized()
+    {
+        languages = UiLanguageCatalog.Discover(
+            Hosting.ContentRootPath);
+    }
+
+    protected override void OnParametersSet()
+    {
+        var uri = Navigation.ToAbsoluteUri(
+            Navigation.Uri);
+
+        var query = QueryHelpers.ParseQuery(
+            uri.Query);
+
+        if (query.TryGetValue("theme", out var themeValue))
+        {
+            var requestedTheme = themeValue.ToString();
+
+            if (requestedTheme is "light" or "dark")
+            {
+                theme = requestedTheme;
+            }
+        }
+
+        if (query.TryGetValue("lang", out var languageValue))
+        {
+            var requestedLanguage = languageValue.ToString();
+
+            if (UiLanguageCatalog.IsSupported(
+                    languages,
+                    requestedLanguage))
+            {
+                if (!string.Equals(
+                        L.Language,
+                        requestedLanguage,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    L.SetLanguage(requestedLanguage);
+                }
+            }
+        }
+    }
+}
