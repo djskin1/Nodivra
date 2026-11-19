@@ -158,12 +158,6 @@ builder.Services.AddNodivraPermissions();
 var app = builder.Build();
 
 // ======================================================
-// Security
-// ======================================================
-
-app.UseAuthorization();
-
-// ======================================================
 // DATABASE CONNECTION TEST
 // ======================================================
 
@@ -223,13 +217,14 @@ if (app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-app.UseAuthorization();
+// Eerst bepalen welk endpoint wordt aangeroepen.
+app.UseRouting();
 
-app.MapControllers();
-
+// Eerst JWT authenticatie, daarna autorisatie.
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapControllers();
 
 // ======================================================
 // DEVICE STORAGE - SQL SERVER
@@ -452,9 +447,8 @@ if (app.Environment.IsDevelopment())
             NodivraDbContext database,
             CancellationToken cancellationToken) =>
         {
-            // Totdat gebruikers en rechten
-            // daadwerkelijk zijn ingeschakeld,
-            // alleen lokaal verwijderen.
+            // Bestaande lokale beperking behouden
+            // naast de nieuwe gebruikersautorisatie.
 
             var remoteIp =
                 context.Connection.RemoteIpAddress;

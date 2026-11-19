@@ -117,7 +117,7 @@ public static class NodivraAuthEndpoints
                             DateTimeOffset.UtcNow.AddHours(8)
                     });
 
-                return Results.LocalRedirect("/dashboard");
+                return Results.LocalRedirect("/");
             })
             .AllowAnonymous();
 
