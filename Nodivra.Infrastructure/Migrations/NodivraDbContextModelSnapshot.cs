@@ -65,6 +65,52 @@ namespace Nodivra.Infrastructure.Migrations
                     b.ToTable("Devices", (string)null);
                 });
 
+            modelBuilder.Entity("Nodivra.Infrastructure.Entities.NodivraUserRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("NormalizedUserName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedUserName")
+                        .IsUnique();
+
+                    b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("Nodivra.Infrastructure.Entities.NodivraUserRoleRecord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("UserId", "RoleId");
+
+                    b.HasIndex("RoleId");
+
+                    b.ToTable("UserRoles");
+                });
+
             modelBuilder.Entity("Nodivra.Infrastructure.Entities.PermissionRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -126,6 +172,25 @@ namespace Nodivra.Infrastructure.Migrations
                     b.HasOne("Nodivra.Infrastructure.Entities.DeviceRecord", null)
                         .WithMany("Devices")
                         .HasForeignKey("DeviceRecordId");
+                });
+
+            modelBuilder.Entity("Nodivra.Infrastructure.Entities.NodivraUserRoleRecord", b =>
+                {
+                    b.HasOne("Nodivra.Infrastructure.Entities.RoleRecord", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Nodivra.Infrastructure.Entities.NodivraUserRecord", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Role");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Nodivra.Infrastructure.Entities.RolePermissionRecord", b =>

@@ -4,7 +4,9 @@
 @using System.Globalization
 @using Nodivra.Shared
 @using Nodivra.Web.Localization
+@using Nodivra.Web.Security
 
+@inject NodivraApiClient Api
 @inject IHttpClientFactory HttpClientFactory
 @inject UiText L
 @inject ILogger<Devices> Logger
@@ -203,8 +205,7 @@ else
 
         try
         {
-            using var client =
-                HttpClientFactory.CreateClient("NodivraApi");
+            using var client = await Api.CreateAsync();
 
             devices = await client.GetFromJsonAsync<
                 List<DeviceHeartbeat>>("api/devices") ?? [];

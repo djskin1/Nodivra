@@ -1,12 +1,10 @@
-﻿
-@using Nodivra.Web.Security
+﻿@using Nodivra.Web.Components.Security
 
 <Router AppAssembly="@typeof(Program).Assembly">
 
     <Found Context="routeData">
 
-        <RouteView RouteData="@routeData"
-                   DefaultLayout="@typeof(Nodivra.Web.Components.Layout.MainLayout)" />
+        <NodivraSecureRouteView RouteData="@routeData" />
 
         <FocusOnNavigate
             RouteData="@routeData"

@@ -95,9 +95,77 @@ builder.Services.AddScoped<NodivraApiClient>();
 
 var app = builder.Build();
 
-
+//Security
 app.UseAuthentication();
 app.UseAuthorization();
+
+// ======================================================
+// NODIVRA - DIRECT HTTP PAGE SECURITY
+// ======================================================
+
+app.Use(async (context, next) =>
+{
+    var isPageRequest =
+        HttpMethods.IsGet(context.Request.Method) &&
+        context.Request.Headers.Accept.ToString()
+            .Contains(
+                "text/html",
+                StringComparison.OrdinalIgnoreCase);
+
+    if (!isPageRequest)
+    {
+        await next(context);
+        return;
+    }
+
+    var path = context.Request.Path.Value ?? "";
+
+    var required =
+        Nodivra.Web.Components.Layout.NavMenu
+            .RequiredPermissions(path);
+
+    // Public, static and non-menu routes pass through.
+    if (required is null || required.Length == 0)
+    {
+        await next(context);
+        return;
+    }
+
+    if (context.User.Identity?.IsAuthenticated != true)
+    {
+        context.Response.Redirect("/login");
+        return;
+    }
+
+    try
+    {
+        var accessService =
+            context.RequestServices
+                .GetRequiredService<
+                    Nodivra.Infrastructure.Security.NodivraAccessService>();
+
+        var access = await accessService.GetAccessAsync(
+            context.User,
+            context.RequestAborted);
+
+        if (!access.AllowsAll(required))
+        {
+            context.Response.StatusCode =
+                StatusCodes.Status403Forbidden;
+
+            return;
+        }
+    }
+    catch (Exception)
+    {
+        context.Response.StatusCode =
+            StatusCodes.Status503ServiceUnavailable;
+
+        return;
+    }
+
+    await next(context);
+});
 
 
 // Configure the HTTP request pipeline.
@@ -132,6 +200,8 @@ catch (Exception ex)
     app.Logger.LogError(
         ex,
         "NODIVRA Administrator bootstrap failed.");
+
+    throw;
 }
 
 

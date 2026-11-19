@@ -148,7 +148,17 @@ public static class NodivraAuthEndpoints
         var database = scope.ServiceProvider
             .GetRequiredService<NodivraDbContext>();
 
-        if (await database.Users.AnyAsync())
+        var connection = database.Database.GetDbConnection();
+
+        var existingUsers = await database.Users.CountAsync();
+
+        logger.LogWarning(
+            "NODIVRA BOOTSTRAP | Server={Server} | Database={Database} | Users={Count}",
+            connection.DataSource,
+            connection.Database,
+            existingUsers);
+
+        if (existingUsers > 0)
             return;
 
         var userName =
@@ -162,9 +172,9 @@ public static class NodivraAuthEndpoints
             userName.Length > 100 ||
             password.Length < 16)
         {
-            logger.LogWarning(
-                "NODIVRA bootstrap credentials are not configured.");
-            return;
+            throw new InvalidOperationException(
+                "NODIVRA Administrator bootstrap: gebruikersnaam ontbreekt " +
+                "of wachtwoord heeft minder dan 16 tekens.");
         }
 
         var administratorRole = await database.Roles

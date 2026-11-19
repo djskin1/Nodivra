@@ -1,0 +1,103 @@
+﻿@using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Authorization
+@using Nodivra.Infrastructure.Security
+@using Nodivra.Web.Components.Layout
+@using Nodivra.Web.Localization
+
+@inject NavigationManager Navigation
+@inject AuthenticationStateProvider Authentication
+@inject NodivraAccessService Access
+@inject UiText L
+@inject ILogger<NodivraSecureRouteView> Logger
+
+@if (allowed)
+{
+    <RouteView RouteData="@RouteData"
+               DefaultLayout="@typeof(MainLayout)" />
+}
+else if (!checking && authenticated)
+{
+    <LayoutView Layout="@typeof(MainLayout)">
+        <section class="nd-panel">
+            <h1 class="nd-page-title">
+                @L["Security.AccessDenied"]
+            </h1>
+
+            <p class="nd-muted">
+                @L["Security.NoPermission"]
+            </p>
+        </section>
+    </LayoutView>
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public RouteData RouteData { get; set; } = default!;
+
+    private bool checking = true;
+    private bool allowed;
+    private bool authenticated;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        checking = true;
+        allowed = false;
+        authenticated = false;
+
+        var path = new Uri(Navigation.Uri).AbsolutePath;
+
+        // Login is the only public Razor route.
+        if (path.Equals(
+            "/login",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            allowed = true;
+            checking = false;
+            return;
+        }
+
+        try
+        {
+            var state =
+                await Authentication.GetAuthenticationStateAsync();
+
+            authenticated =
+                state.User.Identity?.IsAuthenticated == true;
+
+            if (authenticated)
+            {
+                var required =
+                    NavMenu.RequiredPermissions(path);
+
+                if (required is not null)
+                {
+                    var access =
+                        await Access.GetAccessAsync(state.User);
+
+                    allowed = access.AllowsAll(required);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "NODIVRA route authorization failed.");
+
+            allowed = false;
+        }
+        finally
+        {
+            checking = false;
+        }
+
+        // Navigation occurs outside the catch block.
+        // This also supports redirects during SSR.
+        if (!authenticated)
+        {
+            Navigation.NavigateTo(
+                "/login",
+                forceLoad: true);
+        }
+    }
+}

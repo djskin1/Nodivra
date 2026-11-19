@@ -2,6 +2,8 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Infrastructure.Entities;
@@ -154,6 +156,12 @@ builder.Services.AddNodivraPermissions();
 // ======================================================
 
 var app = builder.Build();
+
+// ======================================================
+// Security
+// ======================================================
+
+app.UseAuthorization();
 
 // ======================================================
 // DATABASE CONNECTION TEST
@@ -395,7 +403,10 @@ if (app.Environment.IsDevelopment())
                 .ToArray();
 
             return Results.Ok(devices);
-        });
+        }).RequireAuthorization(
+            "devices.view",
+            "inventory.view",
+            "eventlogs.view");
 
     // ==================================================
     // GET DEVICE DETAILS
@@ -424,7 +435,10 @@ if (app.Environment.IsDevelopment())
                 RestoreDevice(record);
 
             return Results.Ok(device);
-        });
+        }).RequireAuthorization(
+            "devices.view",
+            "inventory.view",
+            "eventlogs.view");
 
     // ==================================================
     // DELETE DEVICE FROM SQL SERVER
@@ -483,7 +497,7 @@ if (app.Environment.IsDevelopment())
             {
                 heartbeatWriteLock.Release();
             }
-        });
+        }).RequireAuthorization("devices.delete");
 
     // ==================================================
     // RESTORE INVENTORY FROM SQL JSON
