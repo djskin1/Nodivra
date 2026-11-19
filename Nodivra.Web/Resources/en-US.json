@@ -196,6 +196,9 @@
   "Setup.RequestFailed": "Database setup failed. Check the API logs.",
   "Setup.Success": "Database initialized successfully.",
 
+  "Security.AccessDenied": "Access denied",
+  "Security.NoPermission": "You do not have permission to view this page.",
+
   "Roles.Title": "Roles and permissions",
   "Roles.Description": "Manage user roles and access permissions in NODIVRA.",
   "Roles.Loading": "Loading roles and permissions...",

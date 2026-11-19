@@ -197,6 +197,9 @@
   "Setup.RequestFailed": "De database-installatie kon niet worden uitgevoerd. Controleer de API-logboeken.",
   "Setup.Success": "Database succesvol geïnitialiseerd.",
 
+  "Security.AccessDenied": "Toegang geweigerd",
+  "Security.NoPermission": "Je hebt geen toestemming om deze pagina te bekijken.",
+
   "Roles.Title": "Rollen en rechten",
   "Roles.Description": "Beheer gebruikersrollen en toegangsrechten binnen NODIVRA.",
   "Roles.Loading": "Rollen en rechten laden...",
