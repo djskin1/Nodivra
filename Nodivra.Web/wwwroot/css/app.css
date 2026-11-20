@@ -1,9 +1,13 @@
 
-/* =====================================================
-   NODIVRA DESIGN SYSTEM v1.0
-   ===================================================== */
+/* ============================================================
+   NODIVRA - CENTRAAL DESIGN SYSTEM
+   Console, login en foutpagina's
+   ============================================================ */
 
-/* 1. OFFICIËLE MERKKLEUREN */
+/* ============================================================
+   01. MERKKLEUREN
+   ============================================================ */
+
 :root {
     --nv-navy: #0B1F44;
     --nv-deep-navy: #0A1226;
@@ -17,8 +21,12 @@
     --nv-radius: 12px;
 }
 
-/* 2. DEFAULT LIGHT THEME */
+/* ============================================================
+   02. THEMA'S EN BASIS
+   ============================================================ */
+
 .nd-shell {
+    --nd-header-height: 76px;
     color-scheme: light;
     --nd-bg: #F8FAFC;
     --nd-panel: #FFFFFF;
@@ -46,7 +54,6 @@
     font-size: 14px;
 }
 
-    /* 3. DARK THEME */
     .nd-shell[data-nv-theme="dark"] {
         color-scheme: dark;
         --nd-bg: #0A1226;
@@ -86,9 +93,9 @@
         flex-shrink: 0;
     }
 
-/* =====================================================
-   SIDEBAR
-   ===================================================== */
+/* ============================================================
+   03. SIDEBAR EN NAVIGATIE
+   ============================================================ */
 
 .nd-sidebar {
     position: sticky;
@@ -104,13 +111,17 @@
     z-index: 1040;
 }
 
+/* Logo en topbar hebben exact dezelfde hoogte. */
+
 .nd-brand {
-    min-height: 95px;
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 14px 18px;
-    border-bottom: 1px solid #FFFFFF20;
+    height: var(--nd-header-height);
+    min-height: var(--nd-header-height);
+    flex: 0 0 auto;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--nd-line);
 }
 
 .nd-brand-link {
@@ -127,10 +138,10 @@
 }
 
 .nd-nav {
-    padding: 15px 12px;
     display: flex;
     flex-direction: column;
     gap: 5px;
+    padding: 15px 12px;
 }
 
 .nd-nav-link,
@@ -171,7 +182,7 @@
     width: 14px !important;
     height: 14px !important;
     margin-left: auto;
-    transition: transform .2s;
+    transition: transform 0.2s;
 }
 
 .nd-nav-group[open] > summary .nd-chevron,
@@ -180,12 +191,12 @@
 }
 
 .nd-subnav {
-    margin: 2px 0 8px 24px;
-    padding-left: 13px;
-    border-left: 1px solid #FFFFFF30;
     display: flex;
     flex-direction: column;
     gap: 2px;
+    margin: 2px 0 8px 24px;
+    padding-left: 13px;
+    border-left: 1px solid #FFFFFF30;
 }
 
     .nd-subnav a,
@@ -213,49 +224,46 @@
         }
 
 .nd-subsubnav {
+    display: flex;
+    flex-direction: column;
     margin-left: 12px;
     padding-left: 11px;
     border-left: 1px solid #FFFFFF30;
-    display: flex;
-    flex-direction: column;
 }
+
+/* De gebruikersnaam en uitlogknop staan nu rechtsboven. */
 
 .nd-sidebar-footer {
     margin-top: auto;
-    padding: 16px;
+    padding: 12px 16px;
     border-top: 1px solid #FFFFFF20;
     font-size: 11px;
     color: #B7C9DC;
-}
-
-.nd-login-status {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 10px;
 }
 
 .nd-version {
     color: #91A9BF;
 }
 
-/* =====================================================
-   TOPBAR / CONTENT
-   ===================================================== */
+/* ============================================================
+   04. WORKSPACE EN TOPBAR
+   ============================================================ */
 
 .nd-workspace {
-    flex: 1;
-    min-width: 0;
     display: flex;
     flex-direction: column;
+    flex: 1;
+    min-width: 0;
 }
 
 .nd-topbar {
-    min-height: 76px;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 15px;
+    height: var(--nd-header-height);
+    min-height: var(--nd-header-height);
+    flex: 0 0 auto;
     padding: 14px 24px;
     background: var(--nd-panel);
     border-bottom: 1px solid var(--nd-line);
@@ -280,6 +288,8 @@
     font-size: 11px;
 }
 
+/* Algemene iconbuttons */
+
 .nd-icon-button {
     display: grid;
     place-items: center;
@@ -296,6 +306,8 @@
     .nd-icon-button:hover {
         border-color: var(--nv-cyan);
     }
+
+/* Computerzoekfunctie */
 
 .nd-search {
     display: flex;
@@ -338,14 +350,23 @@
         cursor: pointer;
     }
 
+/* ============================================================
+   05. DYNAMISCHE TAALKEUZE
+   ============================================================ */
+
 .nd-shell .nd-language-control {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     width: max-content;
     max-width: 100%;
+    height: 40px;
     min-height: 40px;
     flex: 0 0 auto;
+    padding: 0 10px;
+    background: var(--nd-panel-alt);
+    border: 1px solid var(--nd-line);
+    border-radius: 10px;
     white-space: nowrap;
 }
 
@@ -380,6 +401,9 @@
         color: var(--nd-text);
     }
 
+/* ============================================================
+   06. GEBRUIKER EN ACCOUNTDROPDOWN
+   ============================================================ */
 
 .nd-user {
     display: flex;
@@ -389,6 +413,145 @@
     white-space: nowrap;
     font-size: 12px;
 }
+
+/* Dropdown gebruikt het bestaande details-element. */
+
+.nd-shell .nd-user-menu {
+    position: relative;
+    flex: 0 0 auto;
+    min-width: 0;
+    color: var(--nd-text);
+}
+
+.nd-shell .nd-user-menu-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 7px 10px;
+    color: var(--nd-text);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+    .nd-shell .nd-user-menu-trigger::-webkit-details-marker {
+        display: none;
+    }
+
+    .nd-shell .nd-user-menu-trigger::marker {
+        content: "";
+    }
+
+    .nd-shell .nd-user-menu-trigger:hover,
+    .nd-shell .nd-user-menu[open] > .nd-user-menu-trigger {
+        background: var(--nd-panel-alt);
+        border-color: var(--nd-line);
+    }
+
+    .nd-shell .nd-user-menu-trigger > .nd-icon {
+        flex-shrink: 0;
+        color: var(--nd-muted);
+    }
+
+.nd-shell .nd-user-menu-name {
+    display: block;
+    max-width: 160px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.nd-shell .nd-user-menu-chevron {
+    flex-shrink: 0;
+    color: var(--nd-muted);
+    transition: transform 0.2s ease;
+}
+
+.nd-shell .nd-user-menu[open] .nd-user-menu-chevron {
+    transform: rotate(180deg);
+}
+
+.nd-shell .nd-user-menu-dropdown {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 1200;
+    width: max-content;
+    min-width: 210px;
+    max-width: calc(100vw - 24px);
+    padding: 6px;
+    background: var(--nd-panel);
+    border: 1px solid var(--nd-line);
+    border-radius: 12px;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.25);
+}
+
+    .nd-shell .nd-user-menu-dropdown form {
+        width: 100%;
+        margin: 0;
+    }
+
+.nd-shell .nd-user-menu-item {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 11px;
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--nd-text);
+    text-align: left;
+    white-space: nowrap;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+    .nd-shell .nd-user-menu-item > .nd-icon {
+        color: var(--nd-muted);
+        flex-shrink: 0;
+    }
+
+    .nd-shell .nd-user-menu-item:not(:disabled):hover {
+        background: var(--nd-panel-alt);
+        color: var(--nd-text);
+    }
+
+    .nd-shell .nd-user-menu-item:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+.nd-shell .nd-user-menu-divider {
+    height: 1px;
+    margin: 5px 6px;
+    background: var(--nd-line);
+}
+
+.nd-shell .nd-user-menu-signout {
+    font-weight: 600;
+}
+
+.nd-shell .nd-user-menu-trigger:focus-visible,
+.nd-shell .nd-user-menu-item:focus-visible {
+    outline: 3px solid var(--nd-accent);
+    outline-offset: 2px;
+}
+
+/* ============================================================
+   07. PAGINA-INHOUD EN FOOTER
+   ============================================================ */
 
 .nd-content {
     width: 100%;
@@ -415,9 +578,9 @@
     display: none;
 }
 
-/* =====================================================
-   KAARTEN / STATISTIEKEN / TABELLEN
-   ===================================================== */
+/* ============================================================
+   08. PANELEN, KAARTEN EN STATISTIEKEN
+   ============================================================ */
 
 .nd-panel,
 .nd-shell .card {
@@ -492,6 +655,10 @@
     background: var(--nd-panel-alt);
 }
 
+/* ============================================================
+   09. TABELLEN EN STATUSINDICATOREN
+   ============================================================ */
+
 .nd-table-wrap {
     width: 100%;
     overflow-x: auto;
@@ -537,11 +704,11 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    padding: 5px 9px;
     border: 1px solid var(--nd-line);
+    border-radius: 8px;
     background: var(--nd-panel-alt);
     color: var(--nd-muted);
-    padding: 5px 9px;
-    border-radius: 8px;
     font-size: 12px;
 }
 
@@ -560,6 +727,8 @@
     background: var(--nd-danger-bg);
 }
 
+/* Meldingen */
+
 .nd-shell .alert {
     background: var(--nd-panel-alt);
     color: var(--nd-text);
@@ -576,6 +745,8 @@
     color: var(--nd-warning-text);
 }
 
+/* Voortgangsbalken */
+
 .nd-shell .progress {
     background: var(--nd-panel-alt);
 }
@@ -583,6 +754,10 @@
 .nd-shell .progress-bar {
     background: var(--nd-primary-button);
 }
+
+/* ============================================================
+   10. KNOPPEN
+   ============================================================ */
 
 .nd-btn,
 .nd-shell .btn-primary {
@@ -603,13 +778,13 @@
 
 .nd-shell .btn-primary:hover,
 .nd-btn:hover {
-    filter: brightness(.92);
+    filter: brightness(0.92);
     color: var(--nd-primary-text);
 }
 
-/* =====================================================
-   FORMULIEREN EN INPUTS
-   ===================================================== */
+/* ============================================================
+   11. FORMULIEREN EN INPUTS
+   ============================================================ */
 
 .nd-field {
     display: flex;
@@ -673,7 +848,7 @@
     .nd-shell .form-control:focus,
     .nd-shell .form-select:focus {
         border-color: var(--nd-accent);
-        box-shadow: 0 0 0 .2rem #00C2FF30;
+        box-shadow: 0 0 0 0.2rem #00C2FF30;
     }
 
 .nd-shell select option {
@@ -681,9 +856,9 @@
     color: var(--nd-text);
 }
 
-/* =====================================================
-   DEVICE DETAILS
-   ===================================================== */
+/* ============================================================
+   12. APPARAATDETAILS
+   ============================================================ */
 
 .nd-breadcrumb {
     color: var(--nd-muted);
@@ -804,9 +979,9 @@
         background: var(--nd-primary-button);
     }
 
-/* =====================================================
-   ACCESSIBILITY
-   ===================================================== */
+/* ============================================================
+   13. TOEGANKELIJKHEID
+   ============================================================ */
 
 .nd-shell a:focus-visible,
 .nd-shell button:focus-visible,
@@ -817,15 +992,14 @@
 }
 
 .nd-shell button:disabled {
-    opacity: .55;
+    opacity: 0.55;
     cursor: not-allowed;
 }
 
-
-/* =====================================================
-   NODIVRA LOGIN - ZELFSTANDIGE LAYOUT
+/* ============================================================
+   14. ZELFSTANDIGE LOGINLAYOUT
    Geen MainLayout, sidebar of zoekfunctie
-   ===================================================== */
+   ============================================================ */
 
 .nd-shell.nd-login-layout {
     display: flex;
@@ -833,7 +1007,6 @@
     align-items: stretch;
     justify-content: flex-start;
     width: 100%;
-    min-height: 100vh;
     min-height: 100dvh;
     padding: 0;
     margin: 0;
@@ -934,22 +1107,338 @@
         min-height: 46px;
     }
 
-/* =====================================================
-   TABLET
-   ===================================================== */
+/* ============================================================
+   15. FOUTPAGINA'S - 404 EN TOEGANG GEWEIGERD
+   ============================================================ */
+
+.nd-shell .nd-error-page {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 1050px;
+    min-height: calc(100dvh - 180px);
+    margin: 0 auto;
+    padding: 32px 20px 44px;
+    color: var(--nd-text);
+    text-align: center;
+    isolation: isolate;
+}
+
+    .nd-shell .nd-error-page::before {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        top: 18%;
+        left: 50%;
+        width: min(85%, 750px);
+        height: 420px;
+        transform: translateX(-50%);
+        background: radial-gradient( ellipse, rgba(0, 194, 255, 0.09) 0%, rgba(0, 194, 255, 0.025) 45%, transparent 75% );
+        pointer-events: none;
+    }
+
+.nd-shell .nd-error-brand {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    margin-bottom: 14px;
+}
+
+    .nd-shell .nd-error-brand img {
+        display: block;
+        width: clamp(190px, 26vw, 255px);
+        max-width: 100%;
+        height: auto;
+    }
+
+/* Logo bij donker thema */
+
+.nd-shell .nd-error-logo-light {
+    display: none !important;
+}
+
+.nd-shell .nd-error-logo-dark {
+    display: block !important;
+}
+
+/* Logo bij licht thema */
+
+.nd-shell[data-nv-theme="light"] .nd-error-logo-dark {
+    display: none !important;
+}
+
+.nd-shell[data-nv-theme="light"] .nd-error-logo-light {
+    display: block !important;
+}
+
+/* Illustraties */
+
+.nd-shell .nd-error-visual {
+    width: 100%;
+    max-width: 740px;
+    margin: 0 auto 14px;
+    padding: 0;
+    background: radial-gradient( ellipse at center, rgba(0, 194, 255, 0.045), transparent 74% );
+}
+
+.nd-shell .nd-error-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 390px;
+    object-fit: contain;
+    animation: nd-error-floating 6s ease-in-out infinite;
+    filter: drop-shadow( 0 12px 25px rgba(0, 194, 255, 0.08) );
+}
+
+/* Titels en beschrijvingen */
+
+.nd-shell .nd-error-message {
+    width: 100%;
+    max-width: 750px;
+    margin: 0 auto;
+}
+
+.nd-shell .nd-error-title {
+    margin: 0;
+    color: var(--nd-text);
+    font-size: clamp(27px, 3.5vw, 45px);
+    font-weight: 800;
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+}
+
+.nd-shell .nd-error-description {
+    margin: 17px auto 0;
+    max-width: 650px;
+    color: var(--nd-muted);
+    font-size: clamp(14px, 1.4vw, 18px);
+    line-height: 1.65;
+}
+
+/* Dashboardknop */
+
+.nd-shell .nd-error-return {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    min-width: 250px;
+    min-height: 50px;
+    margin-top: 30px;
+    padding: 12px 24px;
+    background: var(--nd-primary-button);
+    color: var(--nd-primary-text);
+    border: 1px solid transparent;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.3;
+    text-decoration: none;
+    transition: transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
+}
+
+    .nd-shell .nd-error-return svg {
+        flex-shrink: 0;
+    }
+
+    .nd-shell .nd-error-return:hover {
+        color: var(--nd-primary-text);
+        transform: translateY(-2px);
+        filter: brightness(1.07);
+        box-shadow: 0 8px 25px rgba(0, 194, 255, 0.15);
+    }
+
+    .nd-shell .nd-error-return:focus-visible {
+        outline: 3px solid var(--nd-accent);
+        outline-offset: 4px;
+    }
+
+/* Zweefanimatie */
+
+@keyframes nd-error-floating {
+    0%, 100% {
+        transform: translateY(0);
+    }
+
+    50% {
+        transform: translateY(-9px);
+    }
+}
+
+/* ============================================================
+   16. RESPONSIVE - TABLET
+   ============================================================ */
+
+@media (max-width: 1100px) {
+    .nd-topbar {
+        padding: 12px 16px;
+    }
+
+    .nd-heading small,
+    .nd-user span {
+        display: none;
+    }
+
+    .nd-search {
+        width: 240px;
+    }
+
+    .nd-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .nd-shell .nd-user-menu-name {
+        max-width: 115px;
+    }
+}
+
+/* ============================================================
+   17. RESPONSIVE - KLEINE TABLET
+   ============================================================ */
 
 @media (max-width: 960px) {
+    /* Mobiele sidebar */
+
+    .nd-sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        width: 275px;
+        transform: translateX(-105%);
+        transition: transform 0.2s ease;
+    }
+
+    .nd-sidebar-open {
+        transform: translateX(0);
+    }
+
+    .nd-close-button,
+    .nd-menu-toggle {
+        display: grid;
+        place-items: center;
+    }
+
+    .nd-close-button {
+        border: 0;
+        background: transparent;
+        color: #FFFFFF;
+        cursor: pointer;
+    }
+
+    .nd-backdrop {
+        display: block;
+        position: fixed;
+        inset: 0;
+        z-index: 1035;
+        background: #0009;
+        border: 0;
+    }
+
+    .nd-details-grid {
+        grid-template-columns: 1fr;
+    }
+
+    /* Login */
 
     .nd-login-layout .nd-login-content {
         padding: 28px 20px;
     }
+
+    /* Foutpagina's */
+
+    .nd-shell .nd-error-page {
+        min-height: calc(100dvh - 160px);
+        padding: 26px 16px 38px;
+    }
+
+    .nd-shell .nd-error-visual {
+        max-width: 650px;
+    }
+
+    .nd-shell .nd-error-image {
+        max-height: 350px;
+    }
 }
 
-/* =====================================================
-   MOBIEL
-   ===================================================== */
+/* ============================================================
+   18. RESPONSIVE - MOBIEL
+   ============================================================ */
 
 @media (max-width: 650px) {
+    /* Console-topbar */
+
+    .nd-topbar {
+        height: auto;
+        flex: 0 0 auto;
+        flex-wrap: wrap;
+    }
+
+    .nd-top-left,
+    .nd-top-actions {
+        width: 100%;
+    }
+
+    .nd-top-actions {
+        flex-wrap: wrap;
+    }
+
+    .nd-search {
+        flex: 1;
+        width: auto;
+    }
+
+    .nd-user {
+        display: none;
+    }
+
+    .nd-heading strong {
+        font-size: 14px;
+    }
+
+    /* Accountmenu */
+
+    .nd-shell .nd-user-menu-trigger {
+        padding: 7px;
+        gap: 5px;
+    }
+
+    .nd-shell .nd-user-menu-name {
+        max-width: 95px;
+    }
+
+    .nd-shell .nd-user-menu-dropdown {
+        right: 0;
+        min-width: 190px;
+    }
+
+    /* Pagina-inhoud */
+
+    .nd-content {
+        padding: 14px;
+    }
+
+    .nd-stats {
+        gap: 9px;
+    }
+
+    .nd-panel {
+        padding: 14px;
+    }
+
+    .nd-footer {
+        padding: 12px 14px;
+    }
+
+    .nd-details-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+    }
+
+    /* Zelfstandige login-topbar */
 
     .nd-login-layout .nd-login-topbar {
         flex-wrap: nowrap;
@@ -983,7 +1472,7 @@
 
     .nd-login-layout .nd-login-brand {
         gap: 10px;
-        margin-bottom: 22px;
+        margin-bottom: 20px;
     }
 
     .nd-login-layout .nd-login-logo {
@@ -998,14 +1487,53 @@
     .nd-login-layout .nd-login-form-container button[type="submit"] {
         width: 100%;
     }
+
+    /* Foutpagina's */
+
+    .nd-shell .nd-error-page {
+        min-height: auto;
+        padding: 32px 12px 44px;
+    }
+
+    .nd-shell .nd-error-brand {
+        margin-bottom: 18px;
+    }
+
+        .nd-shell .nd-error-brand img {
+            width: 190px;
+        }
+
+    .nd-shell .nd-error-visual {
+        max-width: 100%;
+        margin-bottom: 20px;
+    }
+
+    .nd-shell .nd-error-image {
+        max-height: 260px;
+    }
+
+    .nd-shell .nd-error-title {
+        font-size: clamp(26px, 7vw, 34px);
+    }
+
+    .nd-shell .nd-error-description {
+        margin-top: 12px;
+        font-size: 14px;
+    }
+
+    .nd-shell .nd-error-return {
+        width: 100%;
+        max-width: 340px;
+        min-width: 0;
+        margin-top: 25px;
+    }
 }
 
-/* =====================================================
-   KLEINE MOBIELE SCHERMEN
-   ===================================================== */
+/* ============================================================
+   19. RESPONSIVE - ZEER KLEIN SCHERM
+   ============================================================ */
 
 @media (max-width: 380px) {
-
     .nd-login-layout .nd-login-topbar {
         padding: 10px;
     }
@@ -1020,12 +1548,23 @@
     }
 }
 
-/* =====================================================
-   LIGGENDE TELEFOON / LAGE SCHERMHOOGTE
-   ===================================================== */
+/* ============================================================
+   20. RESPONSIVE - LAGE SCHERMHOOGTE
+   ============================================================ */
+
+@media (max-height: 600px) {
+    .nd-shell .nd-error-page {
+        min-height: auto;
+        padding-top: 20px;
+        padding-bottom: 24px;
+    }
+
+    .nd-shell .nd-error-image {
+        max-height: 230px;
+    }
+}
 
 @media (max-height: 550px) {
-
     .nd-login-layout .nd-login-content {
         align-items: flex-start;
         padding-top: 16px;
@@ -1033,139 +1572,26 @@
     }
 }
 
-
-/* =====================================================
-   TABLET / MOBILE
-   ===================================================== */
-
-@media (max-width: 1100px) {
-    .nd-topbar {
-        padding: 12px 16px;
-    }
-
-    .nd-heading small,
-    .nd-user span {
-        display: none;
-    }
-
-    .nd-search {
-        width: 240px;
-    }
-
-    .nd-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-}
-
-@media (max-width: 960px) {
-    .nd-sidebar {
-        position: fixed;
-        inset: 0 auto 0 0;
-        width: 275px;
-        transform: translateX(-105%);
-        transition: transform .2s ease;
-    }
-
-    .nd-sidebar-open {
-        transform: translateX(0);
-    }
-
-    .nd-close-button,
-    .nd-menu-toggle {
-        display: grid;
-        place-items: center;
-    }
-
-    .nd-close-button {
-        border: 0;
-        background: transparent;
-        color: white;
-        cursor: pointer;
-    }
-
-    .nd-backdrop {
-        display: block;
-        position: fixed;
-        inset: 0;
-        z-index: 1035;
-        background: #0009;
-        border: 0;
-    }
-
-    .nd-details-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media (max-width: 650px) {
-
-    /* Login: sluit aan op het bestaande NODIVRA mobiele breakpoint. */
-    .nd-shell.nd-login-layout {
-        align-items: flex-start;
-        padding: 28px 14px 20px;
-    }
-
-    .nd-login-layout .nd-login-brand {
-        gap: 10px;
-        margin-bottom: 20px;
-    }
-
-    .nd-login-layout .nd-login-logo {
-        width: 48px;
-        height: 48px;
-    }
-
-    .nd-login-layout button[type="submit"] {
-        width: 100%;
-    }
-
-    .nd-topbar {
-        flex-wrap: wrap;
-    }
-
-    .nd-top-left,
-    .nd-top-actions {
-        width: 100%;
-    }
-
-    .nd-search {
-        flex: 1;
-        width: auto;
-    }
-
-    .nd-user {
-        display: none;
-    }
-
-    .nd-heading strong {
-        font-size: 14px;
-    }
-
-    .nd-content {
-        padding: 14px;
-    }
-
-    .nd-stats {
-        gap: 9px;
-    }
-
-    .nd-panel {
-        padding: 14px;
-    }
-
-    .nd-footer {
-        padding: 12px 14px;
-    }
-
-    .nd-details-tabs {
-        flex-wrap: nowrap;
-        overflow-x: auto;
-    }
-}
+/* ============================================================
+   21. VERMINDERDE BEWEGING
+   ============================================================ */
 
 @media (prefers-reduced-motion: reduce) {
     .nd-sidebar,
     .nd-chevron {
+        transition: none;
+    }
+
+    .nd-shell .nd-error-image {
+        animation: none;
+    }
+
+    .nd-shell .nd-error-return {
+        transition: none;
+    }
+
+    .nd-shell .nd-user-menu-trigger,
+    .nd-shell .nd-user-menu-chevron {
         transition: none;
     }
 }

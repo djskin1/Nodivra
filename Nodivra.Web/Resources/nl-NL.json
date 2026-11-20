@@ -104,7 +104,6 @@
   "Devices.Agent": "Agent",
   "Devices.Name": "Computernaam",
 
-
   "Errors.DEVICE_NOT_FOUND": "Het opgegeven apparaat is niet gevonden.",
   "Errors.API_UNAVAILABLE": "De NODIVRA API is momenteel niet bereikbaar.",
   "Errors.UNAUTHORIZED": "Je moet inloggen om deze actie uit te voeren.",
@@ -112,6 +111,9 @@
   "Errors.VALIDATION_FAILED": "Controleer de ingevoerde gegevens.",
   "Errors.AGENT_OFFLINE": "De agent is momenteel offline.",
   "Errors.UNKNOWN": "Er is een onverwachte fout opgetreden.",
+  "Error.NotFoundTitle": "Pagina niet gevonden",
+  "Error.NotFoundDescription": "De pagina die je zoekt bestaat niet of is verplaatst.",
+  "Error.BackDashboard": "Terug naar dashboard",
 
   "Extended.Identity": "Gebruiker en domein",
   "Extended.LastUser": "Laatst bekende gebruiker",
@@ -342,5 +344,7 @@
   "Login.Invalid": "Ongeldige gebruikersnaam of wachtwoord.",
   "Login.SignOut": "Uitloggen",
   "Login.UserNamePlaceholder": "Voer je gebruikersnaam in",
-  "Login.PasswordPlaceholder": "Voer je wachtwoord in"
+  "Login.PasswordPlaceholder": "Voer je wachtwoord in",
+
+  "Account.Profile": "Mijn profiel"
 }

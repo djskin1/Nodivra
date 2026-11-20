@@ -111,6 +111,9 @@
   "Errors.VALIDATION_FAILED": "Please check the entered information.",
   "Errors.AGENT_OFFLINE": "The agent is currently offline.",
   "Errors.UNKNOWN": "An unexpected error occurred.",
+  "Error.NotFoundTitle": "Page not found",
+  "Error.NotFoundDescription": "The page you are looking for does not exist or has been moved.",
+  "Error.BackDashboard": "Back to dashboard",
 
   "Extended.Identity": "User and domain",
   "Extended.LastUser": "Last known user",
@@ -341,5 +344,7 @@
   "Login.Invalid": "Invalid username or password.",
   "Login.SignOut": "Sign out",
   "Login.UserNamePlaceholder": "Enter your username",
-  "Login.PasswordPlaceholder": "Enter your password"
+  "Login.PasswordPlaceholder": "Enter your password",
+
+  "Account.Profile": "My profile"
 }

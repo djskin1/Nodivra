@@ -1,5 +1,111 @@
 ﻿@page "/not-found"
 @layout MainLayout
 
-<h3>Not Found</h3>
-<p>Sorry, the content you are looking for does not exist.</p>
+@using Nodivra.Web.Components.Layout
+@using Nodivra.Web.Localization
+
+@inject UiText L
+
+@implements IDisposable
+
+<PageTitle>@L["App.Title"] - @L["Error.NotFoundTitle"]</PageTitle>
+
+<section class="nd-error-page"
+         aria-labelledby="nd-notfound-title">
+
+    <!-- OFFICIEEL NODIVRA LOGO -->
+
+    <div class="nd-error-brand">
+
+        <img class="nd-error-logo-dark"
+             src="/assets/nodivra/nodivra-logo-dark.svg"
+             alt="NODIVRA" />
+
+        <img class="nd-error-logo-light"
+             src="/assets/nodivra/nodivra-logo-light.svg"
+             alt="NODIVRA" />
+
+    </div>
+
+    <!-- 404 ILLUSTRATIE -->
+
+    <figure class="nd-error-visual">
+
+        <img src="/assets/nodivra/nodivra-404-illustration.png"
+             alt=""
+             class="nd-error-image"
+             loading="eager" />
+
+    </figure>
+
+    <!-- VERTAALDE TEKST -->
+
+    <div class="nd-error-message">
+
+        <h1 id="nd-notfound-title"
+            class="nd-error-title">
+
+            @L["Error.NotFoundTitle"]
+
+        </h1>
+
+        <p class="nd-error-description">
+
+            @L["Error.NotFoundDescription"]
+
+        </p>
+
+    </div>
+
+    <!-- DASHBOARD -->
+
+    <a href="/dashboard"
+       class="nd-btn nd-error-return">
+
+        <svg width="20"
+             height="20"
+             viewBox="0 0 24 24"
+             fill="none"
+             stroke="currentColor"
+             stroke-width="1.8"
+             stroke-linecap="round"
+             stroke-linejoin="round"
+             aria-hidden="true">
+
+            <rect x="3" y="3"
+                  width="7" height="7" rx="1" />
+
+            <rect x="14" y="3"
+                  width="7" height="7" rx="1" />
+
+            <rect x="3" y="14"
+                  width="7" height="7" rx="1" />
+
+            <rect x="14" y="14"
+                  width="7" height="7" rx="1" />
+
+        </svg>
+
+        <span>@L["Error.BackDashboard"]</span>
+
+    </a>
+
+</section>
+
+@code {
+
+    protected override void OnInitialized()
+    {
+        L.Changed += RefreshLanguage;
+    }
+
+    private void RefreshLanguage()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= RefreshLanguage;
+    }
+}

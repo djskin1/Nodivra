@@ -10,6 +10,8 @@
 @inject UiText L
 @inject ILogger<NodivraSecureRouteView> Logger
 
+@implements IDisposable
+
 @if (allowed)
 {
     <RouteView RouteData="@RouteData"
@@ -18,25 +20,120 @@
 else if (!checking && authenticated)
 {
     <LayoutView Layout="@typeof(MainLayout)">
-        <section class="nd-panel">
-            <h1 class="nd-page-title">
-                @L["Security.AccessDenied"]
-            </h1>
 
-            <p class="nd-muted">
-                @L["Security.NoPermission"]
-            </p>
+        <PageTitle>
+            @L["App.Title"] - @L["Security.AccessDenied"]
+        </PageTitle>
+
+        <section class="nd-error-page"
+                 aria-labelledby="nd-access-denied-title">
+
+            <div class="nd-error-brand">
+
+                <img class="nd-error-logo-dark"
+                     src="/assets/nodivra/nodivra-logo-dark.svg"
+                     alt="NODIVRA" />
+
+                <img class="nd-error-logo-light"
+                     src="/assets/nodivra/nodivra-logo-light.svg"
+                     alt="NODIVRA" />
+
+            </div>
+
+            <figure class="nd-error-visual">
+
+                <img src="/assets/nodivra/nodivra-access-denied-illustration.png"
+                     alt=""
+                     class="nd-error-image"
+                     loading="eager" />
+
+            </figure>
+
+            <div class="nd-error-message">
+
+                <h1 id="nd-access-denied-title"
+                    class="nd-error-title">
+
+                    @L["Security.AccessDenied"]
+
+                </h1>
+
+                <p class="nd-error-description">
+
+                    @L["Security.NoPermission"]
+
+                </p>
+
+            </div>
+
+            <a href="/dashboard"
+               class="nd-btn nd-error-return">
+
+                <svg width="20"
+                     height="20"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+
+                    <rect x="3"
+                          y="3"
+                          width="7"
+                          height="7"
+                          rx="1" />
+
+                    <rect x="14"
+                          y="3"
+                          width="7"
+                          height="7"
+                          rx="1" />
+
+                    <rect x="3"
+                          y="14"
+                          width="7"
+                          height="7"
+                          rx="1" />
+
+                    <rect x="14"
+                          y="14"
+                          width="7"
+                          height="7"
+                          rx="1" />
+
+                </svg>
+
+                <span>
+                    @L["Error.BackDashboard"]
+                </span>
+
+            </a>
+
         </section>
+
     </LayoutView>
 }
 
 @code {
+
     [Parameter, EditorRequired]
     public RouteData RouteData { get; set; } = default!;
 
     private bool checking = true;
     private bool allowed;
     private bool authenticated;
+
+    protected override void OnInitialized()
+    {
+        L.Changed += RefreshLanguage;
+    }
+
+    private void RefreshLanguage()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
 
     protected override async Task OnParametersSetAsync()
     {
@@ -99,5 +196,10 @@ else if (!checking && authenticated)
                 "/login",
                 forceLoad: true);
         }
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= RefreshLanguage;
     }
 }

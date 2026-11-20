@@ -17,29 +17,30 @@
      data-nv-theme="@(darkMode ? "dark" : "light")"
      data-bs-theme="@(darkMode ? "dark" : "light")">
 
-    <!-- ================================================== -->
-    <!-- SIDEBAR -->
-    <!-- ================================================== -->
+    <!-- ==========================================
+         SIDEBAR
+         ========================================== -->
 
     <aside id="nodivra-sidebar"
            class="nd-sidebar @(menuOpen ? "nd-sidebar-open" : "")"
-           aria-label="@(L["App.Navigation"])">
+           aria-label="@L["App.Navigation"]">
 
-        <!-- BRAND -->
+        <!-- OFFICIEEL NODIVRA LOGO -->
 
         <div class="nd-brand">
 
-            <a href="/dashboard" class="nd-brand-link">
+            <a href="/dashboard"
+               class="nd-brand-link">
 
-                <img src="assets/nodivra/nodivra-logo-dark.svg"
-                     alt="@(L["App.LogoAlt"])"
+                <img src="/assets/nodivra/nodivra-logo-dark.svg"
+                     alt="@L["App.LogoAlt"]"
                      class="nd-brand-logo" />
 
             </a>
 
             <button type="button"
                     class="nd-close-button"
-                    aria-label="@(L["App.CloseMenu"])"
+                    aria-label="@L["App.CloseMenu"]"
                     @onclick="CloseMenu">
 
                 <NavIcon Name="close" />
@@ -48,73 +49,17 @@
 
         </div>
 
-        <!-- EXISTING NAVIGATION -->
+        <!-- BESTAANDE NAVIGATIE -->
 
         <NavMenu />
 
-        <!-- ================================================== -->
-        <!-- SIDEBAR FOOTER -->
-        <!-- ================================================== -->
+        <!-- ======================================
+             SIDEBAR FOOTER
+             Geen dubbele gebruikersnaam
+             Geen grote uitlogknop
+             ====================================== -->
 
         <div class="nd-sidebar-footer">
-
-            <!-- CURRENT USER -->
-
-            <div class="nd-login-status">
-
-                <NavIcon Name="user" />
-
-                <AuthorizeView>
-
-                    <Authorized Context="userState">
-
-                        <span>
-                            @userState.User.Identity?.Name
-                        </span>
-
-                    </Authorized>
-
-                    <NotAuthorized>
-
-                        <span>
-                            @L["App.LoginPending"]
-                        </span>
-
-                    </NotAuthorized>
-
-                </AuthorizeView>
-
-            </div>
-
-            <!-- SIGN OUT -->
-
-            <AuthorizeView>
-
-                <Authorized>
-
-                    <form method="post"
-                          action="/security/logout">
-
-                        <AntiforgeryToken />
-
-                        <button type="submit"
-                                class="nd-btn w-100">
-
-                            <NavIcon Name="logout" />
-
-                            <span>
-                                @L["Login.SignOut"]
-                            </span>
-
-                        </button>
-
-                    </form>
-
-                </Authorized>
-
-            </AuthorizeView>
-
-            <!-- VERSION -->
 
             <div class="nd-version">
                 @L["App.Version"]: @ConsoleVersion
@@ -124,37 +69,37 @@
 
     </aside>
 
-    <!-- ================================================== -->
-    <!-- MOBILE BACKDROP -->
-    <!-- ================================================== -->
+    <!-- ==========================================
+         MOBILE BACKDROP
+         ========================================== -->
     @if (menuOpen)
     {
         <button type="button"
                 class="nd-backdrop"
-                aria-label="@(L["App.CloseMenu"])"
+                aria-label="@L["App.CloseMenu"]"
                 @onclick="CloseMenu">
         </button>
     }
 
-    <!-- ================================================== -->
-    <!-- WORKSPACE -->
-    <!-- ================================================== -->
+    <!-- ==========================================
+         WORKSPACE
+         ========================================== -->
 
     <div class="nd-workspace">
 
-        <!-- ================================================== -->
-        <!-- TOP BAR -->
-        <!-- ================================================== -->
+        <!-- ======================================
+             TOPBAR
+             ====================================== -->
 
         <header class="nd-topbar">
 
             <div class="nd-top-left">
 
-                <!-- MOBILE MENU BUTTON -->
+                <!-- MOBIEL MENU -->
 
                 <button type="button"
                         class="nd-icon-button nd-menu-toggle"
-                        aria-label="@(L["App.OpenMenu"])"
+                        aria-label="@L["App.OpenMenu"]"
                         aria-expanded="@menuOpen"
                         aria-controls="nodivra-sidebar"
                         @onclick="ToggleMenu">
@@ -163,7 +108,7 @@
 
                 </button>
 
-                <!-- PAGE HEADING -->
+                <!-- TITEL -->
 
                 <div class="nd-heading">
 
@@ -175,13 +120,13 @@
 
             </div>
 
-            <!-- ================================================== -->
-            <!-- TOP ACTIONS -->
-            <!-- ================================================== -->
+            <!-- ==================================
+                 TOP ACTIONS
+                 ================================== -->
 
             <div class="nd-top-actions">
 
-                <!-- SEARCH -->
+                <!-- COMPUTERZOEKFUNCTIE -->
 
                 <div class="nd-search">
 
@@ -189,14 +134,14 @@
 
                     <input type="search"
                            maxlength="255"
-                           placeholder="@(L["App.SearchPlaceholder"])"
-                           aria-label="@(L["App.Search"])"
+                           placeholder="@L["App.SearchPlaceholder"]"
+                           aria-label="@L["App.Search"]"
                            @bind="searchQuery"
                            @bind:event="oninput"
                            @onkeydown="OnSearchKeyDown" />
 
                     <button type="button"
-                            aria-label="@(L["App.Search"])"
+                            aria-label="@L["App.Search"]"
                             @onclick="SearchDevice">
 
                         <NavIcon Name="arrow" />
@@ -205,20 +150,20 @@
 
                 </div>
 
-                <!-- ================================================== -->
-                <!-- DYNAMIC LANGUAGE SELECTOR -->
-                <!-- ================================================== -->
+                <!-- ==================================
+                     DYNAMISCHE TAALKEUZE
+                     ================================== -->
 
                 <div class="nd-language-control">
 
-                    <!-- NEDERLANDSE VLAG -->
                     @if (IsDutch)
                     {
                         <svg width="26"
                              height="18"
                              viewBox="0 0 30 20"
                              role="img"
-                             aria-label="Nederland">
+                             aria-label="Nederland"
+                             style="flex-shrink:0;border-radius:2px">
 
                             <rect width="30"
                                   height="7"
@@ -238,14 +183,14 @@
                         </svg>
                     }
 
-                    <!-- AMERIKAANSE VLAG -->
                     @if (IsEnglish)
                     {
                         <svg width="26"
                              height="18"
                              viewBox="0 0 38 20"
                              role="img"
-                             aria-label="United States">
+                             aria-label="United States"
+                             style="flex-shrink:0;border-radius:2px">
 
                             <rect width="38"
                                   height="20"
@@ -299,7 +244,6 @@
                         </svg>
                     }
 
-                    <!-- VLAG VOOR ANDERE TALEN -->
                     @if (!IsDutch && !IsEnglish)
                     {
                         <span aria-hidden="true">
@@ -307,10 +251,8 @@
                         </span>
                     }
 
-                    <!-- DYNAMISCHE TALEN -->
-
                     <select value="@L.Language"
-                            aria-label="@(L["App.Language"])"
+                            aria-label="@L["App.Language"]"
                             @onchange="ChangeLanguage">
 
                         @foreach (var language in languages)
@@ -324,65 +266,134 @@
 
                 </div>
 
-                <!-- ================================================== -->
-                <!-- THEME -->
-                <!-- ================================================== -->
+                <!-- ==================================
+                     THEMA
+                     ================================== -->
 
                 <button type="button"
                         class="nd-icon-button"
-                        title="@(L["App.ToggleTheme"])"
-                        aria-label="@(L["App.ToggleTheme"])"
+                        title="@L["App.ToggleTheme"]"
+                        aria-label="@L["App.ToggleTheme"]"
                         @onclick="ToggleTheme">
 
                     <NavIcon Name="@(darkMode ? "sun" : "moon")" />
 
                 </button>
 
-                <!-- ================================================== -->
-                <!-- CURRENT USER -->
-                <!-- ================================================== -->
+                <!-- ==================================
+                     GEBRUIKERSMENU RECHTSBOVEN
+                     ================================== -->
 
-                <div class="nd-user">
+                <AuthorizeView>
 
-                    <NavIcon Name="user" />
+                    <Authorized Context="topbarUser">
 
-                    <AuthorizeView>
+                        <details class="nd-user-menu">
 
-                        <Authorized Context="topbarUser">
+                            <summary class="nd-user-menu-trigger"
+                                     aria-label="@topbarUser.User.Identity?.Name">
 
-                            <span>
-                                @topbarUser.User.Identity?.Name
-                            </span>
+                                <NavIcon Name="user" />
 
-                        </Authorized>
+                                <span class="nd-user-menu-name">
+                                    @topbarUser.User.Identity?.Name
+                                </span>
 
-                        <NotAuthorized>
+                                <svg width="15"
+                                     height="15"
+                                     viewBox="0 0 24 24"
+                                     fill="none"
+                                     stroke="currentColor"
+                                     stroke-width="2"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round"
+                                     class="nd-user-menu-chevron"
+                                     aria-hidden="true">
+
+                                    <path d="m6 9 6 6 6-6" />
+
+                                </svg>
+
+                            </summary>
+
+                            <!-- DROPDOWN -->
+
+                            <div class="nd-user-menu-dropdown">
+
+                                <!-- PROFIEL: KOMT LATER -->
+
+                                <button type="button"
+                                        class="nd-user-menu-item"
+                                        disabled>
+
+                                    <NavIcon Name="user" />
+
+                                    <span>
+                                        @L["Account.Profile"]
+                                    </span>
+
+                                </button>
+
+                                <div class="nd-user-menu-divider"></div>
+
+                                <!-- BESTAANDE AFMELD-POST
+                                     ONGEWIJZIGD -->
+
+                                <form method="post"
+                                      action="/security/logout">
+
+                                    <AntiforgeryToken />
+
+                                    <button type="submit"
+                                            class="nd-user-menu-item nd-user-menu-signout">
+
+                                        <NavIcon Name="logout" />
+
+                                        <span>
+                                            @L["Login.SignOut"]
+                                        </span>
+
+                                    </button>
+
+                                </form>
+
+                            </div>
+
+                        </details>
+
+                    </Authorized>
+
+                    <NotAuthorized>
+
+                        <div class="nd-user">
+
+                            <NavIcon Name="user" />
 
                             <span>
                                 @L["App.UserPlaceholder"]
                             </span>
 
-                        </NotAuthorized>
+                        </div>
 
-                    </AuthorizeView>
+                    </NotAuthorized>
 
-                </div>
+                </AuthorizeView>
 
             </div>
 
         </header>
 
-        <!-- ================================================== -->
-        <!-- PAGE CONTENT -->
-        <!-- ================================================== -->
+        <!-- ======================================
+             PAGINA-INHOUD
+             ====================================== -->
 
         <main class="nd-content" id="main-content">
             @Body
         </main>
 
-        <!-- ================================================== -->
-        <!-- FOOTER -->
-        <!-- ================================================== -->
+        <!-- ======================================
+             FOOTER
+             ====================================== -->
 
         <footer class="nd-footer">
 
@@ -398,9 +409,9 @@
 
 @code {
 
-    // ==================================================
-    // STATE
-    // ==================================================
+    // ============================================
+    // BESTAANDE STATE
+    // ============================================
 
     private bool menuOpen;
     private bool darkMode;
@@ -409,9 +420,9 @@
 
     private IJSObjectReference? preferencesModule;
 
-    // ==================================================
-    // DYNAMIC LANGUAGES
-    // ==================================================
+    // ============================================
+    // DYNAMISCHE TALEN
+    // ============================================
 
     private IReadOnlyList<UiLanguageOption> languages = [];
 
@@ -435,17 +446,17 @@
                 StringComparison.OrdinalIgnoreCase))
         ?.Flag ?? "🌐";
 
-    // ==================================================
-    // VERSION
-    // ==================================================
+    // ============================================
+    // VERSIE
+    // ============================================
 
     private string ConsoleVersion =>
         typeof(MainLayout).Assembly.GetName()
             .Version?.ToString(3) ?? "dev";
 
-    // ==================================================
-    // INITIALIZATION
-    // ==================================================
+    // ============================================
+    // INITIALISATIE
+    // ============================================
 
     protected override void OnInitialized()
     {
@@ -455,9 +466,9 @@
         Navigation.LocationChanged += OnLocationChanged;
     }
 
-    // ==================================================
-    // LOAD BROWSER PREFERENCES
-    // ==================================================
+    // ============================================
+    // BROWSERVOORKEUREN LADEN
+    // ============================================
 
     protected override async Task OnAfterRenderAsync(
         bool firstRender)
@@ -493,14 +504,14 @@
         }
         catch (JSException)
         {
-            // Browser preferences are unavailable.
-            // Keep the default theme and language.
+            // Bestaande voorkeur behouden als
+            // browseropslag niet beschikbaar is.
         }
     }
 
-    // ==================================================
-    // MOBILE MENU
-    // ==================================================
+    // ============================================
+    // MOBIELE NAVIGATIE
+    // ============================================
 
     private void ToggleMenu()
     {
@@ -512,9 +523,9 @@
         menuOpen = false;
     }
 
-    // ==================================================
-    // THEME
-    // ==================================================
+    // ============================================
+    // THEMA
+    // ============================================
 
     private async Task ToggleTheme()
     {
@@ -528,9 +539,9 @@
         }
     }
 
-    // ==================================================
-    // LANGUAGE
-    // ==================================================
+    // ============================================
+    // TAAL
+    // ============================================
 
     private async Task ChangeLanguage(ChangeEventArgs args)
     {
@@ -553,9 +564,9 @@
         }
     }
 
-    // ==================================================
-    // DEVICE SEARCH
-    // ==================================================
+    // ============================================
+    // APPARAAT ZOEKEN
+    // ============================================
 
     private void OnSearchKeyDown(KeyboardEventArgs args)
     {
@@ -576,9 +587,9 @@
         menuOpen = false;
     }
 
-    // ==================================================
-    // NAVIGATION CHANGED
-    // ==================================================
+    // ============================================
+    // NAVIGATIEWIJZIGINGEN
+    // ============================================
 
     private void OnLocationChanged(
         object? sender,
@@ -589,9 +600,9 @@
         _ = InvokeAsync(StateHasChanged);
     }
 
-    // ==================================================
+    // ============================================
     // CLEANUP
-    // ==================================================
+    // ============================================
 
     public async ValueTask DisposeAsync()
     {
