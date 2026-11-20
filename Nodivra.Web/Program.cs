@@ -16,6 +16,7 @@ builder.Services.AddScoped<UiText>();
 // Add services to the container.
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
+builder.Services.AddScoped<Nodivra.Web.Services.NodivraUsersService>();
 
 // Api input
 builder.Services.AddHttpClient("NodivraApi", client =>

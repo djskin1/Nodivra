@@ -346,5 +346,29 @@
   "Login.UserNamePlaceholder": "Enter your username",
   "Login.PasswordPlaceholder": "Enter your password",
 
-  "Account.Profile": "My profile"
+  "Account.Profile": "My profile",
+
+  "Users.Title": "All users",
+  "Users.Description": "Manage local users and synchronized Microsoft 365 users.",
+  "Users.Total": "Total users",
+  "Users.Local": "Local users",
+  "Users.M365": "Microsoft 365",
+  "Users.All": "All users",
+  "Users.Source": "Account type",
+  "Users.Search": "Search users",
+  "Users.SearchPlaceholder": "Search by name, email or role...",
+  "Users.UserName": "Username",
+  "Users.FirstName": "First name",
+  "Users.LastName": "Last name",
+  "Users.Email": "Email address",
+  "Users.Role": "Role",
+  "Users.Loading": "Loading users...",
+  "Users.LoadError": "Unable to load users. Check the users API and your permissions.",
+  "Users.Empty": "No users found.",
+  "Users.Results": "Displayed users",
+  "Users.Details": "User details",
+  "Users.Close": "Close",
+  "Users.ReadOnly": "These details are currently read-only.",
+  "Users.UnknownSource": "Unknown account type"
+
 }

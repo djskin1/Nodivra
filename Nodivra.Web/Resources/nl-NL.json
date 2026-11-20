@@ -346,5 +346,29 @@
   "Login.UserNamePlaceholder": "Voer je gebruikersnaam in",
   "Login.PasswordPlaceholder": "Voer je wachtwoord in",
 
-  "Account.Profile": "Mijn profiel"
+  "Account.Profile": "Mijn profiel",
+
+  "Users.Title": "Alle gebruikers",
+  "Users.Description": "Beheer lokale gebruikers en gesynchroniseerde Microsoft 365-gebruikers.",
+  "Users.Total": "Totaal gebruikers",
+  "Users.Local": "Local users",
+  "Users.M365": "Microsoft 365",
+  "Users.All": "Alle gebruikers",
+  "Users.Source": "Accounttype",
+  "Users.Search": "Gebruiker zoeken",
+  "Users.SearchPlaceholder": "Zoek op naam, e-mail of rol...",
+  "Users.UserName": "Gebruikersnaam",
+  "Users.FirstName": "Voornaam",
+  "Users.LastName": "Achternaam",
+  "Users.Email": "E-mailadres",
+  "Users.Role": "Rol",
+  "Users.Loading": "Gebruikers worden geladen...",
+  "Users.LoadError": "Gebruikers kunnen niet worden geladen. Controleer de gebruikers-API en je toegangsrechten.",
+  "Users.Empty": "Geen gebruikers gevonden.",
+  "Users.Results": "Getoonde gebruikers",
+  "Users.Details": "Gebruikersdetails",
+  "Users.Close": "Sluiten",
+  "Users.ReadOnly": "Deze gegevens zijn voorlopig alleen-lezen.",
+  "Users.UnknownSource": "Onbekend accounttype"
+
 }

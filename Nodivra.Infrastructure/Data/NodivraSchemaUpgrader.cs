@@ -1,0 +1,282 @@
+﻿
+using System.Data;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
+
+namespace Nodivra.Infrastructure.Data;
+
+/// <summary>
+/// Beheert versiegebonden SQL Server schema-upgrades.
+///
+/// Aanroepen vanuit de bestaande NODIVRA-webinstaller,
+/// nadat de database en de basistabellen bestaan.
+///
+/// Een voltooide upgrade wordt niet opnieuw uitgevoerd.
+/// Alle wijzigingen per upgrade zijn transactioneel.
+/// </summary>
+public static class NodivraSchemaUpgrader
+{
+    // ==================================================
+    // DATABASE MIGRATIONS
+    //
+    // Nieuwe upgrades later onderaan toevoegen.
+    // Bestaande upgrade-ID's nooit wijzigen.
+    // ==================================================
+
+    private sealed record SchemaMigration(
+        string Id,
+        string Sql);
+
+    private static readonly SchemaMigration[] Migrations =
+    [
+        new(
+            "20261120_001_UsersContactFields",
+            """
+            IF COL_LENGTH(N'dbo.Users', N'Email') IS NULL
+               AND COL_LENGTH(N'dbo.Users', N'EmailAddress') IS NULL
+            BEGIN
+                ALTER TABLE [dbo].[Users]
+                ADD [Email] nvarchar(254) NULL;
+            END;
+
+            IF COL_LENGTH(N'dbo.Users', N'FirstName') IS NULL
+               AND COL_LENGTH(N'dbo.Users', N'GivenName') IS NULL
+            BEGIN
+                ALTER TABLE [dbo].[Users]
+                ADD [FirstName] nvarchar(100) NULL;
+            END;
+
+            IF COL_LENGTH(N'dbo.Users', N'LastName') IS NULL
+               AND COL_LENGTH(N'dbo.Users', N'Surname') IS NULL
+            BEGIN
+                ALTER TABLE [dbo].[Users]
+                ADD [LastName] nvarchar(100) NULL;
+            END;
+            """)
+    ];
+
+    // ==================================================
+    // APPLY USING EXISTING EF CORE DBCONTEXT
+    // ==================================================
+
+    public static Task ApplyAsync(
+        NodivraDbContext database,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(database);
+
+        return ApplyAsync(
+            database.Database.GetDbConnection(),
+            cancellationToken);
+    }
+
+    // ==================================================
+    // APPLY USING INSTALLER DATABASE CONNECTION
+    // ==================================================
+
+    public static async Task ApplyAsync(
+        DbConnection connection,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(connection);
+
+        var openedHere =
+            connection.State != ConnectionState.Open;
+
+        if (openedHere)
+        {
+            await connection.OpenAsync(cancellationToken);
+        }
+
+        try
+        {
+            await using var transaction =
+                await connection.BeginTransactionAsync(
+                    IsolationLevel.Serializable,
+                    cancellationToken);
+
+            // Prevent two installer instances from
+            // upgrading the same database simultaneously.
+
+            await ExecuteAsync(
+                connection,
+                transaction,
+                """
+                DECLARE @result int;
+
+                EXEC @result = sys.sp_getapplock
+                    @Resource = N'Nodivra.SchemaUpgrades',
+                    @LockMode = N'Exclusive',
+                    @LockOwner = N'Transaction',
+                    @LockTimeout = 30000;
+
+                IF @result < 0
+                BEGIN
+                    THROW 51001,
+                        'Unable to acquire NODIVRA schema lock.',
+                        1;
+                END;
+                """,
+                cancellationToken);
+
+            // The existing installer creates the base schema.
+            // Never silently create a second Users table.
+
+            await ExecuteAsync(
+                connection,
+                transaction,
+                """
+                IF OBJECT_ID(N'dbo.Users', N'U') IS NULL
+                BEGIN
+                    THROW 51002,
+                        'dbo.Users is missing. Run the base installer first.',
+                        1;
+                END;
+                """,
+                cancellationToken);
+
+            // Version tracking table.
+
+            await ExecuteAsync(
+                connection,
+                transaction,
+                """
+                IF OBJECT_ID(
+                    N'dbo.NodivraSchemaMigrations',
+                    N'U'
+                ) IS NULL
+                BEGIN
+                    CREATE TABLE
+                        [dbo].[NodivraSchemaMigrations]
+                    (
+                        [MigrationId] nvarchar(150) NOT NULL,
+                        [AppliedUtc] datetime2(0) NOT NULL
+                            CONSTRAINT
+                                [DF_NodivraSchemaMigrations_AppliedUtc]
+                            DEFAULT SYSUTCDATETIME(),
+
+                        CONSTRAINT
+                            [PK_NodivraSchemaMigrations]
+                            PRIMARY KEY ([MigrationId])
+                    );
+                END;
+                """,
+                cancellationToken);
+
+            // Apply missing migrations in their defined order.
+
+            foreach (var migration in Migrations)
+            {
+                if (await HasMigrationAsync(
+                        connection,
+                        transaction,
+                        migration.Id,
+                        cancellationToken))
+                {
+                    continue;
+                }
+
+                await ExecuteAsync(
+                    connection,
+                    transaction,
+                    migration.Sql,
+                    cancellationToken);
+
+                using var record = connection.CreateCommand();
+
+                record.Transaction = transaction;
+
+                record.CommandText = """
+                    INSERT INTO
+                        [dbo].[NodivraSchemaMigrations]
+                            ([MigrationId])
+                    VALUES
+                        (@migrationId);
+                    """;
+
+                AddParameter(
+                    record,
+                    "@migrationId",
+                    migration.Id);
+
+                await record.ExecuteNonQueryAsync(
+                    cancellationToken);
+            }
+
+            // Commit only after every upgrade succeeds.
+
+            await transaction.CommitAsync(cancellationToken);
+        }
+        finally
+        {
+            if (openedHere)
+            {
+                await connection.CloseAsync();
+            }
+        }
+    }
+
+    // ==================================================
+    // CHECK MIGRATION HISTORY
+    // ==================================================
+
+    private static async Task<bool> HasMigrationAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        string migrationId,
+        CancellationToken cancellationToken)
+    {
+        using var command = connection.CreateCommand();
+
+        command.Transaction = transaction;
+
+        command.CommandText = """
+            SELECT COUNT(1)
+            FROM [dbo].[NodivraSchemaMigrations]
+            WHERE [MigrationId] = @migrationId;
+            """;
+
+        AddParameter(
+            command,
+            "@migrationId",
+            migrationId);
+
+        var result = await command.ExecuteScalarAsync(
+            cancellationToken);
+
+        return Convert.ToInt32(result) > 0;
+    }
+
+    // ==================================================
+    // EXECUTE MIGRATION SQL
+    // ==================================================
+
+    private static async Task ExecuteAsync(
+        DbConnection connection,
+        DbTransaction transaction,
+        string sql,
+        CancellationToken cancellationToken)
+    {
+        using var command = connection.CreateCommand();
+
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        command.CommandTimeout = 120;
+
+        await command.ExecuteNonQueryAsync(
+            cancellationToken);
+    }
+
+    private static void AddParameter(
+        DbCommand command,
+        string name,
+        object value)
+    {
+        var parameter = command.CreateParameter();
+
+        parameter.ParameterName = name;
+        parameter.Value = value;
+
+        command.Parameters.Add(parameter);
+    }
+}

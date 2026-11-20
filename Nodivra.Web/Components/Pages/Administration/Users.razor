@@ -1,0 +1,550 @@
+﻿@page "/administration/users"
+
+@using Nodivra.Shared.Users
+@using Nodivra.Web.Localization
+@using Nodivra.Web.Services
+
+@inject NodivraUsersService UsersService
+@inject UiText L
+@inject ILogger<Users> Logger
+
+@implements IDisposable
+
+<PageTitle>@L["App.Title"] - @L["Users.Title"]</PageTitle>
+
+<div class="nd-page-heading">
+    <div>
+        <h1 class="nd-page-title">
+            @L["Users.Title"]
+        </h1>
+
+        <p class="nd-page-subtitle">
+            @L["Users.Description"]
+        </p>
+    </div>
+
+    <button type="button"
+            class="nd-btn"
+            disabled="@isLoading"
+            @onclick="LoadAsync">
+        @L["Common.Refresh"]
+    </button>
+</div>
+
+<!-- =========================================
+     AANTALLEN
+     ========================================= -->
+
+<div class="nd-users-stats">
+
+    <section class="nd-panel nd-users-stat">
+        <span>@L["Users.Total"]</span>
+        <strong>
+            @(hasLoaded ? users.Count.ToString() : "—")
+        </strong>
+    </section>
+
+    <section class="nd-panel nd-users-stat">
+        <span>@L["Users.Local"]</span>
+        <strong>
+            @(hasLoaded
+                ? CountSource(UserSources.Local).ToString()
+                : "—")
+        </strong>
+    </section>
+
+    <section class="nd-panel nd-users-stat">
+        <span>@L["Users.M365"]</span>
+        <strong>
+            @(hasLoaded
+                ? CountSource(UserSources.Microsoft365).ToString()
+                : "—")
+        </strong>
+    </section>
+
+</div>
+
+<!-- =========================================
+     FOUTEN EN LADEN
+     ========================================= -->
+@if (isLoading)
+{
+    <div class="nd-panel mt-3" role="status">
+        @L["Users.Loading"]
+    </div>
+}
+
+@if (loadError)
+{
+    <div class="alert alert-danger mt-3" role="alert">
+        @L["Users.LoadError"]
+    </div>
+}
+
+<!-- =========================================
+     TABEL
+     ========================================= -->
+
+<section class="nd-panel mt-3">
+
+    <div class="nd-users-toolbar">
+
+        <div class="nd-users-filters">
+
+            <button type="button"
+                    class="@(sourceFilter == "All"
+                        ? "nd-users-filter is-active"
+                        : "nd-users-filter")"
+                    aria-pressed="@(sourceFilter == "All")"
+                    @onclick='() => SetSource("All")'>
+                @L["Users.All"]
+            </button>
+
+            <button type="button"
+                    class="@(sourceFilter == UserSources.Local
+                        ? "nd-users-filter is-active"
+                        : "nd-users-filter")"
+                    aria-pressed="@(sourceFilter == UserSources.Local)"
+                    @onclick="() => SetSource(UserSources.Local)">
+                @L["Users.Local"]
+            </button>
+
+            <button type="button"
+                    class="@(sourceFilter == UserSources.Microsoft365
+                        ? "nd-users-filter is-active"
+                        : "nd-users-filter")"
+                    aria-pressed="@(sourceFilter == UserSources.Microsoft365)"
+                    @onclick="() => SetSource(UserSources.Microsoft365)">
+                @L["Users.M365"]
+            </button>
+
+        </div>
+
+        <div class="nd-users-search">
+
+            <svg width="19"
+                 height="19"
+                 viewBox="0 0 24 24"
+                 fill="none"
+                 stroke="currentColor"
+                 stroke-width="1.8"
+                 stroke-linecap="round"
+                 aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="m20 20-4-4" />
+            </svg>
+
+            <input type="search"
+                   aria-label="@L["Users.Search"]"
+                   placeholder="@L["Users.SearchPlaceholder"]"
+                   autocomplete="off"
+                   @bind="searchText"
+                   @bind:event="oninput" />
+
+        </div>
+
+    </div>
+
+    <div class="nd-table-wrap">
+
+        <table class="nd-table nd-users-table">
+
+            <thead>
+                <tr>
+                    <th scope="col">
+                        <button type="button"
+                                class="nd-users-sort"
+                                @onclick='() => ChangeSort("UserName")'>
+                            @L["Users.UserName"]
+                            <span>@SortIcon("UserName")</span>
+                        </button>
+                    </th>
+
+                    <th scope="col">
+                        <button type="button"
+                                class="nd-users-sort"
+                                @onclick='() => ChangeSort("FirstName")'>
+                            @L["Users.FirstName"]
+                            <span>@SortIcon("FirstName")</span>
+                        </button>
+                    </th>
+
+                    <th scope="col">
+                        <button type="button"
+                                class="nd-users-sort"
+                                @onclick='() => ChangeSort("LastName")'>
+                            @L["Users.LastName"]
+                            <span>@SortIcon("LastName")</span>
+                        </button>
+                    </th>
+
+                    <th scope="col">
+                        <button type="button"
+                                class="nd-users-sort"
+                                @onclick='() => ChangeSort("Role")'>
+                            @L["Users.Role"]
+                            <span>@SortIcon("Role")</span>
+                        </button>
+                    </th>
+
+                    <th scope="col">
+                        @L["Users.Source"]
+                    </th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                @foreach (var user in VisibleUsers)
+                {
+                    <tr @key="user.Id">
+
+                        <td>
+                            <button type="button"
+                                    class="nd-users-name"
+                                    @onclick="() => SelectUser(user)">
+                                @user.UserName
+                            </button>
+                        </td>
+
+                        <td>@Display(user.FirstName)</td>
+
+                        <td>@Display(user.LastName)</td>
+
+                        <td>@Display(user.Role)</td>
+
+                        <td>
+                            <span class="nd-chip">
+                                @SourceLabel(user.Source)
+                            </span>
+                        </td>
+
+                    </tr>
+                }
+
+                @if (!isLoading &&
+                     !loadError &&
+                     VisibleUsers.Count == 0)
+                {
+                    <tr>
+                        <td colspan="5"
+                            class="nd-users-empty">
+                            @L["Users.Empty"]
+                        </td>
+                    </tr>
+                }
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    @if (hasLoaded && !loadError)
+    {
+        <p class="nd-users-result-count">
+            @L["Users.Results"]: @VisibleUsers.Count
+        </p>
+    }
+
+</section>
+
+<!-- =========================================
+     GESELECTEERDE GEBRUIKER
+     VOORLOPIG ALLEEN LEZEN
+     ========================================= -->
+@if (selectedUser is not null)
+{
+    <section class="nd-panel nd-users-details">
+
+        <div class="nd-users-details-heading">
+
+            <div>
+                <h2 class="nd-section-title">
+                    @L["Users.Details"]
+                </h2>
+
+                <p class="nd-muted">
+                    @selectedUser.UserName
+                </p>
+            </div>
+
+            <button type="button"
+                    class="nd-users-close"
+                    aria-label="@L["Users.Close"]"
+                    @onclick="CloseDetails">
+                ×
+            </button>
+
+        </div>
+
+        <dl class="nd-users-detail-grid">
+
+            <div>
+                <dt>@L["Users.UserName"]</dt>
+                <dd>@Display(selectedUser.UserName)</dd>
+            </div>
+
+            <div>
+                <dt>@L["Users.Email"]</dt>
+                <dd>@Display(selectedUser.Email)</dd>
+            </div>
+
+            <div>
+                <dt>@L["Users.FirstName"]</dt>
+                <dd>@Display(selectedUser.FirstName)</dd>
+            </div>
+
+            <div>
+                <dt>@L["Users.LastName"]</dt>
+                <dd>@Display(selectedUser.LastName)</dd>
+            </div>
+
+            <div>
+                <dt>@L["Users.Role"]</dt>
+                <dd>@Display(selectedUser.Role)</dd>
+            </div>
+
+            <div>
+                <dt>@L["Users.Source"]</dt>
+                <dd>@SourceLabel(selectedUser.Source)</dd>
+            </div>
+
+        </dl>
+
+        <p class="nd-muted nd-users-readonly">
+            @L["Users.ReadOnly"]
+        </p>
+
+    </section>
+}
+
+@code {
+
+    // ========================================
+    // STATE
+    // ========================================
+
+    private IReadOnlyList<UserDirectoryItemDto> users = [];
+
+    private UserDirectoryItemDto? selectedUser;
+
+    private bool isLoading;
+    private bool hasLoaded;
+    private bool loadError;
+
+    private string sourceFilter = "All";
+    private string searchText = "";
+
+    private string sortColumn = "UserName";
+    private bool ascending = true;
+
+    // ========================================
+    // INITIALISATIE
+    // ========================================
+
+    protected override void OnInitialized()
+    {
+        L.Changed += RefreshLanguage;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    // ========================================
+    // GEBRUIKERS LADEN VIA SERVICE
+    // ========================================
+
+    private async Task LoadAsync()
+    {
+        if (isLoading)
+            return;
+
+        isLoading = true;
+        loadError = false;
+
+        try
+        {
+            users = await UsersService.GetUsersAsync();
+
+            hasLoaded = true;
+
+            if (selectedUser is not null)
+            {
+                selectedUser = users.FirstOrDefault(
+                    user => user.Id == selectedUser.Id);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "NODIVRA users could not be loaded.");
+
+            users = [];
+            selectedUser = null;
+
+            hasLoaded = false;
+            loadError = true;
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    // ========================================
+    // BRONNEN TELLEN
+    // ========================================
+
+    private int CountSource(string source)
+    {
+        return users.Count(user =>
+            string.Equals(
+                user.Source,
+                source,
+                StringComparison.OrdinalIgnoreCase));
+    }
+
+    // ========================================
+    // ZOEKEN EN FILTEREN
+    // ========================================
+
+    private IReadOnlyList<UserDirectoryItemDto> VisibleUsers
+    {
+        get
+        {
+            IEnumerable<UserDirectoryItemDto> result = users;
+
+            if (sourceFilter != "All")
+            {
+                result = result.Where(user =>
+                    string.Equals(
+                        user.Source,
+                        sourceFilter,
+                        StringComparison.OrdinalIgnoreCase));
+            }
+
+            var query = searchText.Trim();
+
+            if (query.Length > 0)
+            {
+                result = result.Where(user =>
+                    Contains(user.UserName, query) ||
+                    Contains(user.Email, query) ||
+                    Contains(user.FirstName, query) ||
+                    Contains(user.LastName, query) ||
+                    Contains(user.Role, query));
+            }
+
+            Func<UserDirectoryItemDto, string?> sortKey =
+                sortColumn switch
+                {
+                    "FirstName" => user => user.FirstName,
+                    "LastName" => user => user.LastName,
+                    "Role" => user => user.Role,
+                    _ => user => user.UserName
+                };
+
+            result = ascending
+                ? result.OrderBy(
+                    sortKey,
+                    StringComparer.CurrentCultureIgnoreCase)
+                : result.OrderByDescending(
+                    sortKey,
+                    StringComparer.CurrentCultureIgnoreCase);
+
+            return result.ToArray();
+        }
+    }
+
+    private static bool Contains(
+        string? value,
+        string search)
+    {
+        return value?.Contains(
+            search,
+            StringComparison.CurrentCultureIgnoreCase) == true;
+    }
+
+    // ========================================
+    // SORTERING
+    // ========================================
+
+    private void ChangeSort(string column)
+    {
+        if (sortColumn == column)
+        {
+            ascending = !ascending;
+        }
+        else
+        {
+            sortColumn = column;
+            ascending = true;
+        }
+    }
+
+    private string SortIcon(string column)
+    {
+        if (sortColumn != column)
+            return "↕";
+
+        return ascending ? "↑" : "↓";
+    }
+
+    // ========================================
+    // FILTERS
+    // ========================================
+
+    private void SetSource(string source)
+    {
+        sourceFilter = source;
+    }
+
+    // ========================================
+    // DETAILS
+    // ========================================
+
+    private void SelectUser(UserDirectoryItemDto user)
+    {
+        selectedUser = user;
+    }
+
+    private void CloseDetails()
+    {
+        selectedUser = null;
+    }
+
+    private static string Display(string? value)
+    {
+        return string.IsNullOrWhiteSpace(value)
+            ? "—"
+            : value;
+    }
+
+    private string SourceLabel(string? source)
+    {
+        return source switch
+        {
+            UserSources.Local => L["Users.Local"],
+            UserSources.Microsoft365 => L["Users.M365"],
+            _ => L["Users.UnknownSource"]
+        };
+    }
+
+    // ========================================
+    // LIVE VERTALINGEN
+    // ========================================
+
+    private void RefreshLanguage()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= RefreshLanguage;
+    }
+}

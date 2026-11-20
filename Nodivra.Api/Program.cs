@@ -151,6 +151,9 @@ builder.Services
 
 builder.Services.AddNodivraPermissions();
 
+builder.Services.AddScoped<Nodivra.Infrastructure.Users.NodivraUserDirectoryRepository>();
+
+
 // ======================================================
 // BUILD APPLICATION
 // ======================================================

@@ -549,6 +549,232 @@
     outline-offset: 2px;
 }
 
+.nd-users-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.nd-users-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+    .nd-users-stat > span {
+        color: var(--nd-muted);
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    .nd-users-stat > strong {
+        color: var(--nd-text);
+        font-size: clamp(25px, 3vw, 34px);
+        font-weight: 800;
+        line-height: 1.2;
+    }
+
+/* Filters en zoekfunctie */
+
+.nd-users-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.nd-users-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 7px;
+}
+
+.nd-users-filter {
+    min-height: 39px;
+    padding: 8px 13px;
+    border: 1px solid var(--nd-line);
+    border-radius: 9px;
+    background: var(--nd-panel-alt);
+    color: var(--nd-text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+    .nd-users-filter:hover {
+        border-color: var(--nd-accent);
+    }
+
+    .nd-users-filter.is-active {
+        background: var(--nd-primary-button);
+        color: var(--nd-primary-text);
+        border-color: transparent;
+    }
+
+.nd-users-search {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(100%, 340px);
+    min-height: 42px;
+    padding: 0 12px;
+    background: var(--nd-panel-alt);
+    color: var(--nd-muted);
+    border: 1px solid var(--nd-line);
+    border-radius: 10px;
+}
+
+    .nd-users-search:focus-within {
+        border-color: var(--nd-accent);
+    }
+
+    .nd-users-search svg {
+        flex-shrink: 0;
+    }
+
+    .nd-users-search input {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+        height: 40px;
+        background: transparent;
+        color: var(--nd-text);
+        border: 0;
+        outline: 0;
+        font: inherit;
+        font-size: 13px;
+    }
+
+/* Gebruikerstabel */
+
+.nd-users-table th,
+.nd-users-table td {
+    vertical-align: middle;
+}
+
+.nd-users-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--nd-text);
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+    .nd-users-sort span {
+        color: var(--nd-muted);
+        font-size: 15px;
+    }
+
+    .nd-users-sort:hover,
+    .nd-users-name:hover {
+        color: var(--nd-accent);
+    }
+
+.nd-users-name {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--nd-primary-button);
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.nd-users-empty {
+    padding: 36px 16px !important;
+    color: var(--nd-muted) !important;
+    text-align: center;
+}
+
+.nd-users-result-count {
+    margin: 14px 0 0;
+    color: var(--nd-muted);
+    font-size: 12px;
+}
+
+/* Gebruikersdetails */
+
+.nd-users-details {
+    margin-top: 18px;
+}
+
+.nd-users-details-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+    .nd-users-details-heading h2 {
+        margin: 0 0 7px;
+    }
+
+    .nd-users-details-heading p {
+        margin: 0;
+    }
+
+.nd-users-close {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 38px;
+    height: 38px;
+    background: var(--nd-panel-alt);
+    color: var(--nd-text);
+    border: 1px solid var(--nd-line);
+    border-radius: 9px;
+    cursor: pointer;
+}
+
+    .nd-users-close:hover {
+        border-color: var(--nd-accent);
+    }
+
+.nd-users-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 24px;
+    margin: 0;
+}
+
+    .nd-users-detail-grid > div {
+        min-width: 0;
+    }
+
+    .nd-users-detail-grid dt {
+        margin-bottom: 6px;
+        color: var(--nd-muted);
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .nd-users-detail-grid dd {
+        margin: 0;
+        color: var(--nd-text);
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+.nd-users-readonly {
+    margin: 24px 0 0;
+    font-size: 12px;
+}
+
 /* ============================================================
    07. PAGINA-INHOUD EN FOOTER
    ============================================================ */
@@ -1362,6 +1588,19 @@
     .nd-shell .nd-error-image {
         max-height: 350px;
     }
+
+    /* users */
+    .nd-users-stats {
+        gap: 10px;
+    }
+
+    .nd-users-toolbar {
+        align-items: stretch;
+    }
+
+    .nd-users-search {
+        width: 100%;
+    }
 }
 
 /* ============================================================
@@ -1526,6 +1765,33 @@
         max-width: 340px;
         min-width: 0;
         margin-top: 25px;
+    }
+
+    /* Users */
+    .nd-users-stats {
+        grid-template-columns: 1fr;
+        gap: 9px;
+    }
+
+    .nd-users-stat {
+        gap: 5px;
+    }
+
+    .nd-users-filters {
+        width: 100%;
+    }
+
+    .nd-users-filter {
+        flex: 1;
+    }
+
+    .nd-users-detail-grid {
+        grid-template-columns: 1fr;
+        gap: 15px;
+    }
+
+    .nd-users-table {
+        min-width: 590px;
     }
 }
 
