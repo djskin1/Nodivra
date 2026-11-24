@@ -1,5 +1,8 @@
 ﻿@page "/administration/users"
 
+@using System.Linq
+@using System.Net
+@using System.ComponentModel.DataAnnotations
 @using Nodivra.Shared.Users
 @using Nodivra.Web.Localization
 @using Nodivra.Web.Services
@@ -11,6 +14,10 @@
 @implements IDisposable
 
 <PageTitle>@L["App.Title"] - @L["Users.Title"]</PageTitle>
+
+<!-- ==================================================
+     PAGE HEADER
+     ================================================== -->
 
 <div class="nd-page-heading">
     <div>
@@ -25,20 +32,50 @@
 
     <button type="button"
             class="nd-btn"
-            disabled="@isLoading"
-            @onclick="LoadAsync">
+            disabled="@(isLoading || isBusy)"
+            @onclick="RefreshAsync">
+
         @L["Common.Refresh"]
+
     </button>
 </div>
 
-<!-- =========================================
-     AANTALLEN
-     ========================================= -->
+<!-- ==================================================
+     MESSAGES
+     ================================================== -->
+@if (successKey is not null)
+{
+    <div class="alert alert-success mt-3"
+         role="status">
+        @L[successKey]
+    </div>
+}
+
+@if (errorKey is not null)
+{
+    <div class="alert alert-danger mt-3"
+         role="alert">
+        @L[errorKey]
+    </div>
+}
+
+@if (loadError)
+{
+    <div class="alert alert-danger mt-3"
+         role="alert">
+        @L["Users.LoadError"]
+    </div>
+}
+
+<!-- ==================================================
+     COUNTERS
+     ================================================== -->
 
 <div class="nd-users-stats">
 
     <section class="nd-panel nd-users-stat">
         <span>@L["Users.Total"]</span>
+
         <strong>
             @(hasLoaded ? users.Count.ToString() : "—")
         </strong>
@@ -46,6 +83,7 @@
 
     <section class="nd-panel nd-users-stat">
         <span>@L["Users.Local"]</span>
+
         <strong>
             @(hasLoaded
                 ? CountSource(UserSources.Local).ToString()
@@ -55,6 +93,7 @@
 
     <section class="nd-panel nd-users-stat">
         <span>@L["Users.M365"]</span>
+
         <strong>
             @(hasLoaded
                 ? CountSource(UserSources.Microsoft365).ToString()
@@ -64,26 +103,20 @@
 
 </div>
 
-<!-- =========================================
-     FOUTEN EN LADEN
-     ========================================= -->
+<!-- ==================================================
+     LOADING
+     ================================================== -->
 @if (isLoading)
 {
-    <div class="nd-panel mt-3" role="status">
+    <div class="nd-panel mt-3"
+         role="status">
         @L["Users.Loading"]
     </div>
 }
 
-@if (loadError)
-{
-    <div class="alert alert-danger mt-3" role="alert">
-        @L["Users.LoadError"]
-    </div>
-}
-
-<!-- =========================================
-     TABEL
-     ========================================= -->
+<!-- ==================================================
+     FILTERS AND SEARCH
+     ================================================== -->
 
 <section class="nd-panel mt-3">
 
@@ -97,7 +130,9 @@
                         : "nd-users-filter")"
                     aria-pressed="@(sourceFilter == "All")"
                     @onclick='() => SetSource("All")'>
+
                 @L["Users.All"]
+
             </button>
 
             <button type="button"
@@ -106,7 +141,9 @@
                         : "nd-users-filter")"
                     aria-pressed="@(sourceFilter == UserSources.Local)"
                     @onclick="() => SetSource(UserSources.Local)">
+
                 @L["Users.Local"]
+
             </button>
 
             <button type="button"
@@ -115,7 +152,9 @@
                         : "nd-users-filter")"
                     aria-pressed="@(sourceFilter == UserSources.Microsoft365)"
                     @onclick="() => SetSource(UserSources.Microsoft365)">
+
                 @L["Users.M365"]
+
             </button>
 
         </div>
@@ -130,8 +169,10 @@
                  stroke-width="1.8"
                  stroke-linecap="round"
                  aria-hidden="true">
+
                 <circle cx="11" cy="11" r="7" />
                 <path d="m20 20-4-4" />
+
             </svg>
 
             <input type="search"
@@ -145,6 +186,10 @@
 
     </div>
 
+    <!-- ==============================================
+         USERS TABLE
+         ============================================== -->
+
     <div class="nd-table-wrap">
 
         <table class="nd-table nd-users-table">
@@ -155,8 +200,10 @@
                         <button type="button"
                                 class="nd-users-sort"
                                 @onclick='() => ChangeSort("UserName")'>
+
                             @L["Users.UserName"]
                             <span>@SortIcon("UserName")</span>
+
                         </button>
                     </th>
 
@@ -164,8 +211,10 @@
                         <button type="button"
                                 class="nd-users-sort"
                                 @onclick='() => ChangeSort("FirstName")'>
+
                             @L["Users.FirstName"]
                             <span>@SortIcon("FirstName")</span>
+
                         </button>
                     </th>
 
@@ -173,8 +222,10 @@
                         <button type="button"
                                 class="nd-users-sort"
                                 @onclick='() => ChangeSort("LastName")'>
+
                             @L["Users.LastName"]
                             <span>@SortIcon("LastName")</span>
+
                         </button>
                     </th>
 
@@ -182,8 +233,10 @@
                         <button type="button"
                                 class="nd-users-sort"
                                 @onclick='() => ChangeSort("Role")'>
+
                             @L["Users.Role"]
                             <span>@SortIcon("Role")</span>
+
                         </button>
                     </th>
 
@@ -202,8 +255,11 @@
                         <td>
                             <button type="button"
                                     class="nd-users-name"
+                                    disabled="@isBusy"
                                     @onclick="() => SelectUser(user)">
+
                                 @user.UserName
+
                             </button>
                         </td>
 
@@ -229,7 +285,9 @@
                     <tr>
                         <td colspan="5"
                             class="nd-users-empty">
+
                             @L["Users.Empty"]
+
                         </td>
                     </tr>
                 }
@@ -240,19 +298,21 @@
 
     </div>
 
-    @if (hasLoaded && !loadError)
+    @if (hasLoaded)
     {
-        <p class="nd-users-result-count">
+        <p class="nd-users-result-count"
+           role="status">
+
             @L["Users.Results"]: @VisibleUsers.Count
+
         </p>
     }
 
 </section>
 
-<!-- =========================================
-     GESELECTEERDE GEBRUIKER
-     VOORLOPIG ALLEEN LEZEN
-     ========================================= -->
+<!-- ==================================================
+     SELECTED USER DETAILS
+     ================================================== -->
 @if (selectedUser is not null)
 {
     <section class="nd-panel nd-users-details">
@@ -271,67 +331,269 @@
 
             <button type="button"
                     class="nd-users-close"
+                    disabled="@isBusy"
                     aria-label="@L["Users.Close"]"
                     @onclick="CloseDetails">
+
                 ×
+
             </button>
 
         </div>
 
-        <dl class="nd-users-detail-grid">
+        @if (IsLocal(selectedUser))
+        {
+            <!-- ======================================
+                 LOCAL ACCOUNT
+                 ====================================== -->
 
-            <div>
-                <dt>@L["Users.UserName"]</dt>
-                <dd>@Display(selectedUser.UserName)</dd>
+            <dl class="nd-users-detail-grid">
+
+                <div>
+                    <dt>@L["Users.UserName"]</dt>
+                    <dd>@selectedUser.UserName</dd>
+                </div>
+
+                <div>
+                    <dt>@L["Users.Role"]</dt>
+                    <dd>@Display(selectedUser.Role)</dd>
+                </div>
+
+                <div>
+                    <dt>@L["Users.Source"]</dt>
+                    <dd>@L["Users.Local"]</dd>
+                </div>
+
+            </dl>
+
+            <div class="nd-divider"></div>
+
+            <!-- EMAIL: REQUIRED -->
+
+            <div class="nd-field">
+                <label for="user-edit-email">
+                    @L["Users.Email"] *
+                </label>
+
+                <div class="nd-input-wrap">
+                    <svg class="nd-icon"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         stroke-linejoin="round"
+                         aria-hidden="true">
+                        <rect x="3" y="5" width="18" height="14" rx="2" />
+                        <path d="m3 7 9 6 9-6" />
+                    </svg>
+
+                    <input id="user-edit-email"
+                           type="email"
+                           maxlength="254"
+                           autocomplete="email"
+                           placeholder="@L["Users.EmailPlaceholder"]"
+                           required
+                           disabled="@isBusy"
+                           @bind="edit.Email"
+                           @bind:event="oninput" />
+                </div>
             </div>
 
-            <div>
-                <dt>@L["Users.Email"]</dt>
-                <dd>@Display(selectedUser.Email)</dd>
+            <!-- FIRST NAME: OPTIONAL -->
+
+            <div class="nd-field">
+                <label for="user-edit-firstname">
+                    @L["Users.FirstName"]
+                </label>
+
+                <div class="nd-input-wrap">
+                    <svg class="nd-icon"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         stroke-linejoin="round"
+                         aria-hidden="true">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+                    </svg>
+
+                    <input id="user-edit-firstname"
+                           type="text"
+                           maxlength="100"
+                           autocomplete="given-name"
+                           placeholder="@L["Users.FirstNamePlaceholder"]"
+                           disabled="@isBusy"
+                           @bind="edit.FirstName"
+                           @bind:event="oninput" />
+                </div>
             </div>
 
-            <div>
-                <dt>@L["Users.FirstName"]</dt>
-                <dd>@Display(selectedUser.FirstName)</dd>
+            <!-- LAST NAME: OPTIONAL -->
+
+            <div class="nd-field">
+                <label for="user-edit-lastname">
+                    @L["Users.LastName"]
+                </label>
+
+                <div class="nd-input-wrap">
+                    <svg class="nd-icon"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         stroke-linejoin="round"
+                         aria-hidden="true">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+                        <path d="M17 3.5a4 4 0 0 1 0 9" />
+                    </svg>
+
+                    <input id="user-edit-lastname"
+                           type="text"
+                           maxlength="100"
+                           autocomplete="family-name"
+                           placeholder="@L["Users.LastNamePlaceholder"]"
+                           disabled="@isBusy"
+                           @bind="edit.LastName"
+                           @bind:event="oninput" />
+                </div>
             </div>
 
-            <div>
-                <dt>@L["Users.LastName"]</dt>
-                <dd>@Display(selectedUser.LastName)</dd>
+            <!-- ACTIONS -->
+
+            <div class="d-flex gap-2 flex-wrap mt-3">
+
+                <button type="button"
+                        class="nd-btn"
+                        disabled="@(isBusy || isLoading)"
+                        @onclick="SaveAsync">
+
+                    @L["Users.SaveChanges"]
+
+                </button>
+
+                @if (!HasAdministratorRole(selectedUser.Role))
+                {
+                    <button type="button"
+                            class="btn btn-outline-danger"
+                            disabled="@(isBusy || isLoading)"
+                            @onclick="AskDelete">
+
+                        @L["Users.Delete"]
+
+                    </button>
+                }
+
             </div>
 
-            <div>
-                <dt>@L["Users.Role"]</dt>
-                <dd>@Display(selectedUser.Role)</dd>
-            </div>
+            <!-- DELETE CONFIRMATION -->
+            @if (confirmDelete)
+            {
+                <div class="alert alert-warning mt-3"
+                     role="alert">
 
-            <div>
-                <dt>@L["Users.Source"]</dt>
-                <dd>@SourceLabel(selectedUser.Source)</dd>
-            </div>
+                    <p>
+                        @L["Users.DeleteWarning"]
 
-        </dl>
+                        <strong>
+                            @selectedUser.UserName
+                        </strong>
+                    </p>
 
-        <p class="nd-muted nd-users-readonly">
-            @L["Users.ReadOnly"]
-        </p>
+                    <div class="d-flex gap-2 flex-wrap">
+
+                        <button type="button"
+                                class="btn btn-danger"
+                                disabled="@isBusy"
+                                @onclick="DeleteAsync">
+
+                            @L["Users.ConfirmDelete"]
+
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-outline-secondary"
+                                disabled="@isBusy"
+                                @onclick="CancelDelete">
+
+                            @L["Common.Cancel"]
+
+                        </button>
+
+                    </div>
+
+                </div>
+            }
+        }
+        else
+        {
+            <!-- ======================================
+                 MICROSOFT 365: READ ONLY
+                 ====================================== -->
+
+            <dl class="nd-users-detail-grid">
+
+                <div>
+                    <dt>@L["Users.UserName"]</dt>
+                    <dd>@Display(selectedUser.UserName)</dd>
+                </div>
+
+                <div>
+                    <dt>@L["Users.Email"]</dt>
+                    <dd>@Display(selectedUser.Email)</dd>
+                </div>
+
+                <div>
+                    <dt>@L["Users.FirstName"]</dt>
+                    <dd>@Display(selectedUser.FirstName)</dd>
+                </div>
+
+                <div>
+                    <dt>@L["Users.LastName"]</dt>
+                    <dd>@Display(selectedUser.LastName)</dd>
+                </div>
+
+                <div>
+                    <dt>@L["Users.Role"]</dt>
+                    <dd>@Display(selectedUser.Role)</dd>
+                </div>
+
+                <div>
+                    <dt>@L["Users.Source"]</dt>
+                    <dd>@SourceLabel(selectedUser.Source)</dd>
+                </div>
+
+            </dl>
+
+            <p class="nd-muted nd-users-readonly">
+                @L["Users.M365ReadOnly"]
+            </p>
+        }
 
     </section>
 }
 
 @code {
 
-    // ========================================
+    // ==================================================
     // STATE
-    // ========================================
+    // ==================================================
 
     private IReadOnlyList<UserDirectoryItemDto> users = [];
 
     private UserDirectoryItemDto? selectedUser;
 
+    private UpdateLocalUserRequest edit = new();
+
     private bool isLoading;
     private bool hasLoaded;
     private bool loadError;
+    private bool isBusy;
+    private bool confirmDelete;
 
     private string sourceFilter = "All";
     private string searchText = "";
@@ -339,9 +601,12 @@
     private string sortColumn = "UserName";
     private bool ascending = true;
 
-    // ========================================
-    // INITIALISATIE
-    // ========================================
+    private string? successKey;
+    private string? errorKey;
+
+    // ==================================================
+    // INITIALIZATION
+    // ==================================================
 
     protected override void OnInitialized()
     {
@@ -353,35 +618,40 @@
         await LoadAsync();
     }
 
-    // ========================================
-    // GEBRUIKERS LADEN VIA SERVICE
-    // ========================================
+    // ==================================================
+    // GET USERS
+    // ==================================================
 
     private async Task LoadAsync()
     {
         if (isLoading)
+        {
             return;
+        }
 
         isLoading = true;
         loadError = false;
 
+        var previouslySelectedId = selectedUser?.Id;
+
         try
         {
-            users = await UsersService.GetUsersAsync();
+            var loaded = await UsersService.GetUsersAsync();
 
+            users = loaded;
             hasLoaded = true;
 
-            if (selectedUser is not null)
+            if (previouslySelectedId.HasValue)
             {
                 selectedUser = users.FirstOrDefault(
-                    user => user.Id == selectedUser.Id);
+                    user => user.Id == previouslySelectedId.Value);
             }
         }
         catch (Exception ex)
         {
             Logger.LogError(
                 ex,
-                "NODIVRA users could not be loaded.");
+                "Unable to load NODIVRA users.");
 
             users = [];
             selectedUser = null;
@@ -395,9 +665,256 @@
         }
     }
 
-    // ========================================
-    // BRONNEN TELLEN
-    // ========================================
+    private async Task RefreshAsync()
+    {
+        successKey = null;
+        errorKey = null;
+
+        await LoadAsync();
+
+        if (selectedUser is not null)
+        {
+            SetEditFields(selectedUser);
+        }
+
+        confirmDelete = false;
+    }
+
+    // ==================================================
+    // SELECT USER
+    // ==================================================
+
+    private void SelectUser(UserDirectoryItemDto user)
+    {
+        selectedUser = user;
+
+        SetEditFields(user);
+
+        successKey = null;
+        errorKey = null;
+        confirmDelete = false;
+    }
+
+    private void SetEditFields(UserDirectoryItemDto user)
+    {
+        edit = new UpdateLocalUserRequest
+        {
+            Email = user.Email ?? "",
+            FirstName = user.FirstName,
+            LastName = user.LastName
+        };
+    }
+
+    private void CloseDetails()
+    {
+        selectedUser = null;
+        confirmDelete = false;
+        errorKey = null;
+    }
+
+    private static bool IsLocal(
+        UserDirectoryItemDto user)
+    {
+        return string.Equals(
+            user.Source,
+            UserSources.Local,
+            StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool HasAdministratorRole(
+        string? roleText)
+    {
+        if (string.IsNullOrWhiteSpace(roleText))
+        {
+            return false;
+        }
+
+        return roleText
+            .Split(',', StringSplitOptions.TrimEntries)
+            .Any(role =>
+                string.Equals(
+                    role, "Administrator",
+                    StringComparison.OrdinalIgnoreCase)
+                ||
+                string.Equals(
+                    role, "Admin",
+                    StringComparison.OrdinalIgnoreCase));
+    }
+
+    // ==================================================
+    // SAVE LOCAL USER
+    // ==================================================
+
+    private async Task SaveAsync()
+    {
+        if (selectedUser is null ||
+            !IsLocal(selectedUser) ||
+            isBusy)
+        {
+            return;
+        }
+
+        successKey = null;
+        errorKey = null;
+
+        var email = (edit.Email ?? "").Trim();
+
+        if (email.Length == 0)
+        {
+            errorKey = "Users.EmailRequired";
+            return;
+        }
+
+        if (email.Length > 254 ||
+            !new EmailAddressAttribute().IsValid(email))
+        {
+            errorKey = "Users.InvalidEmail";
+            return;
+        }
+
+        if ((edit.FirstName?.Length ?? 0) > 100 ||
+            (edit.LastName?.Length ?? 0) > 100)
+        {
+            errorKey = "Users.InvalidName";
+            return;
+        }
+
+        isBusy = true;
+
+        try
+        {
+            await UsersService.UpdateLocalUserAsync(
+                selectedUser.Id,
+                new UpdateLocalUserRequest
+                {
+                    Email = email,
+                    FirstName = edit.FirstName,
+                    LastName = edit.LastName
+                });
+
+            await LoadAsync();
+
+            if (selectedUser is not null)
+            {
+                SetEditFields(selectedUser);
+            }
+
+            successKey = "Users.SaveSuccess";
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            errorKey = "Users.SaveConflict";
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode is
+                HttpStatusCode.Forbidden or
+                HttpStatusCode.Unauthorized)
+        {
+            errorKey = "Users.NoPermission";
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.BadRequest)
+        {
+            errorKey = "Users.InvalidEmail";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to update local user.");
+
+            errorKey = "Users.SaveFailed";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    // ==================================================
+    // DELETE CONFIRMATION
+    // ==================================================
+
+    private void AskDelete()
+    {
+        if (selectedUser is null ||
+            !IsLocal(selectedUser) ||
+            isBusy)
+        {
+            return;
+        }
+
+        confirmDelete = true;
+        successKey = null;
+        errorKey = null;
+    }
+
+    private void CancelDelete()
+    {
+        confirmDelete = false;
+    }
+
+    // ==================================================
+    // DELETE LOCAL USER
+    // ==================================================
+
+    private async Task DeleteAsync()
+    {
+        if (selectedUser is null ||
+            !IsLocal(selectedUser) ||
+            !confirmDelete ||
+            isBusy)
+        {
+            return;
+        }
+
+        isBusy = true;
+        successKey = null;
+        errorKey = null;
+
+        try
+        {
+            var userId = selectedUser.Id;
+
+            await UsersService.DeleteLocalUserAsync(userId);
+
+            selectedUser = null;
+            confirmDelete = false;
+
+            await LoadAsync();
+
+            successKey = "Users.DeleteSuccess";
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            errorKey = "Users.DeleteConflict";
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode is
+                HttpStatusCode.Forbidden or
+                HttpStatusCode.Unauthorized)
+        {
+            errorKey = "Users.NoPermission";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to delete local user.");
+
+            errorKey = "Users.DeleteFailed";
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    // ==================================================
+    // COUNTERS
+    // ==================================================
 
     private int CountSource(string source)
     {
@@ -408,9 +925,9 @@
                 StringComparison.OrdinalIgnoreCase));
     }
 
-    // ========================================
-    // ZOEKEN EN FILTEREN
-    // ========================================
+    // ==================================================
+    // FILTER / SEARCH / SORT
+    // ==================================================
 
     private IReadOnlyList<UserDirectoryItemDto> VisibleUsers
     {
@@ -432,14 +949,14 @@
             if (query.Length > 0)
             {
                 result = result.Where(user =>
-                    Contains(user.UserName, query) ||
-                    Contains(user.Email, query) ||
-                    Contains(user.FirstName, query) ||
-                    Contains(user.LastName, query) ||
-                    Contains(user.Role, query));
+                    Matches(user.UserName, query) ||
+                    Matches(user.Email, query) ||
+                    Matches(user.FirstName, query) ||
+                    Matches(user.LastName, query) ||
+                    Matches(user.Role, query));
             }
 
-            Func<UserDirectoryItemDto, string?> sortKey =
+            Func<UserDirectoryItemDto, string?> key =
                 sortColumn switch
                 {
                     "FirstName" => user => user.FirstName,
@@ -450,28 +967,29 @@
 
             result = ascending
                 ? result.OrderBy(
-                    sortKey,
+                    key,
                     StringComparer.CurrentCultureIgnoreCase)
                 : result.OrderByDescending(
-                    sortKey,
+                    key,
                     StringComparer.CurrentCultureIgnoreCase);
 
             return result.ToArray();
         }
     }
 
-    private static bool Contains(
+    private static bool Matches(
         string? value,
-        string search)
+        string query)
     {
         return value?.Contains(
-            search,
+            query,
             StringComparison.CurrentCultureIgnoreCase) == true;
     }
 
-    // ========================================
-    // SORTERING
-    // ========================================
+    private void SetSource(string source)
+    {
+        sourceFilter = source;
+    }
 
     private void ChangeSort(string column)
     {
@@ -489,33 +1007,16 @@
     private string SortIcon(string column)
     {
         if (sortColumn != column)
+        {
             return "↕";
+        }
 
         return ascending ? "↑" : "↓";
     }
 
-    // ========================================
-    // FILTERS
-    // ========================================
-
-    private void SetSource(string source)
-    {
-        sourceFilter = source;
-    }
-
-    // ========================================
-    // DETAILS
-    // ========================================
-
-    private void SelectUser(UserDirectoryItemDto user)
-    {
-        selectedUser = user;
-    }
-
-    private void CloseDetails()
-    {
-        selectedUser = null;
-    }
+    // ==================================================
+    // DISPLAY
+    // ==================================================
 
     private static string Display(string? value)
     {
@@ -534,9 +1035,9 @@
         };
     }
 
-    // ========================================
-    // LIVE VERTALINGEN
-    // ========================================
+    // ==================================================
+    // LANGUAGE
+    // ==================================================
 
     private void RefreshLanguage()
     {

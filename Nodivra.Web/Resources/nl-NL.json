@@ -369,6 +369,26 @@
   "Users.Details": "Gebruikersdetails",
   "Users.Close": "Sluiten",
   "Users.ReadOnly": "Deze gegevens zijn voorlopig alleen-lezen.",
-  "Users.UnknownSource": "Onbekend accounttype"
+  "Users.UnknownSource": "Onbekend accounttype",
+  "Users.SaveChanges": "Wijzigingen opslaan",
+  "Users.SaveSuccess": "Gebruikersgegevens opgeslagen.",
+  "Users.SaveFailed": "Gebruikersgegevens konden niet worden opgeslagen.",
+  "Users.SaveConflict": "Opslaan geweigerd. Mogelijk wordt dit e-mailadres al gebruikt.",
+  "Users.EmailRequired": "Een e-mailadres is verplicht.",
+  "Users.InvalidEmail": "Vul een geldig e-mailadres in.",
+  "Users.InvalidName": "Voornaam en achternaam mogen maximaal 100 tekens bevatten.",
+  "Users.Delete": "Gebruiker verwijderen",
+  "Users.DeleteWarning": "Weet je zeker dat je deze gebruiker permanent wilt verwijderen?",
+  "Users.ConfirmDelete": "Ja, gebruiker verwijderen",
+  "Users.DeleteSuccess": "De gebruiker is verwijderd.",
+  "Users.DeleteFailed": "De gebruiker kon niet worden verwijderd.",
+  "Users.DeleteConflict": "Deze gebruiker is beschermd of heeft nog gekoppelde gegevens en kan niet worden verwijderd.",
+  "Users.NoPermission": "Je hebt onvoldoende rechten voor deze actie.",
+  "Users.M365ReadOnly": "Microsoft 365-gegevens worden beheerd vanuit de gekoppelde tenant.",
+  "Users.EmailPlaceholder": "Bijvoorbeeld naam@bedrijf.nl",
+  "Users.FirstNamePlaceholder": "Voornaam invoeren",
+  "Users.LastNamePlaceholder": "Achternaam invoeren"
+
+
 
 }

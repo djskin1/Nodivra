@@ -369,6 +369,26 @@
   "Users.Details": "User details",
   "Users.Close": "Close",
   "Users.ReadOnly": "These details are currently read-only.",
-  "Users.UnknownSource": "Unknown account type"
+  "Users.UnknownSource": "Unknown account type",
+  "Users.SaveChanges": "Save changes",
+  "Users.SaveSuccess": "User details saved.",
+  "Users.SaveFailed": "User details could not be saved.",
+  "Users.SaveConflict": "Saving was rejected. This email address may already be in use.",
+  "Users.EmailRequired": "An email address is required.",
+  "Users.InvalidEmail": "Enter a valid email address.",
+  "Users.InvalidName": "First and last names must not exceed 100 characters.",
+  "Users.Delete": "Delete user",
+  "Users.DeleteWarning": "Are you sure you want to permanently delete this user?",
+  "Users.ConfirmDelete": "Yes, delete user",
+  "Users.DeleteSuccess": "The user has been deleted.",
+  "Users.DeleteFailed": "The user could not be deleted.",
+  "Users.DeleteConflict": "This user is protected or has linked data and cannot be deleted.",
+  "Users.NoPermission": "You do not have permission to perform this action.",
+  "Users.M365ReadOnly": "Microsoft 365 details are managed by the connected tenant.",
+  "Users.EmailPlaceholder": "For example name@company.com",
+  "Users.FirstNamePlaceholder": "Enter first name",
+  "Users.LastNamePlaceholder": "Enter last name"
+
+
 
 }

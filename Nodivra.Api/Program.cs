@@ -152,6 +152,7 @@ builder.Services
 builder.Services.AddNodivraPermissions();
 
 builder.Services.AddScoped<Nodivra.Infrastructure.Users.NodivraUserDirectoryRepository>();
+builder.Services.AddScoped<Nodivra.Infrastructure.Users.NodivraUserMutationRepository>();
 
 
 // ======================================================
@@ -194,6 +195,61 @@ if (app.Environment.IsDevelopment() &&
         app.Logger.LogError(
             ex,
             "NODIVRA database connection check failed");
+    }
+}
+
+// ======================================================
+// AUTOMATIC DATABASE SCHEMA UPGRADES
+// ======================================================
+
+// Bestaande databases worden bij elke API-start gecontroleerd.
+// De upgrader voert alleen niet-uitgevoerde migraties uit.
+// Bij een nieuwe lege database zonder dbo.Users wacht deze
+// controle tot de basistabellen door de installer zijn gemaakt.
+
+if (!string.IsNullOrWhiteSpace(connectionString))
+{
+    try
+    {
+        await using var schemaConnection =
+            new Microsoft.Data.SqlClient.SqlConnection(
+                connectionString);
+
+        await schemaConnection.OpenAsync();
+
+        await using var checkUsers =
+            new Microsoft.Data.SqlClient.SqlCommand(
+                """
+                SELECT CASE
+                    WHEN OBJECT_ID(N'dbo.Users', N'U') IS NOT NULL
+                    THEN 1 ELSE 0
+                END;
+                """,
+                schemaConnection);
+
+        var usersTableExists = Convert.ToInt32(
+            await checkUsers.ExecuteScalarAsync()) == 1;
+
+        if (usersTableExists)
+        {
+            await NodivraSchemaUpgrader.ApplyAsync(
+                schemaConnection);
+
+            app.Logger.LogInformation(
+                "NODIVRA database schema upgrades completed.");
+        }
+        else
+        {
+            app.Logger.LogInformation(
+                "NODIVRA database schema upgrade skipped: " +
+                "dbo.Users does not exist yet.");
+        }
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(
+            ex,
+            "NODIVRA automatic database schema upgrade failed.");
     }
 }
 
@@ -336,7 +392,7 @@ if (app.Environment.IsDevelopment())
                     // EXISTING DEVICE
                     // ==================================
 
-                    // FirstSeen blijft behouden.
+                    // First Seen blijft behouden.
 
                     device.FirstSeenUtc =
                         record.FirstSeenUtc;
