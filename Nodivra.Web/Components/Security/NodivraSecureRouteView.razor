@@ -163,15 +163,24 @@ else if (!checking && authenticated)
 
             if (authenticated)
             {
-                var required =
-                    NavMenu.RequiredPermissions(path);
+                var access =
+                    await Access.GetAccessAsync(state.User);
 
-                if (required is not null)
+                if (path.Equals(
+                    "/profile",
+                    StringComparison.OrdinalIgnoreCase))
                 {
-                    var access =
-                        await Access.GetAccessAsync(state.User);
+                    allowed = access.IsAuthenticated;
+                }
+                else
+                {
+                    var required =
+                        NavMenu.RequiredPermissions(path);
 
-                    allowed = access.AllowsAll(required);
+                    if (required is not null)
+                    {
+                        allowed = access.AllowsAll(required);
+                    }
                 }
             }
         }
