@@ -93,6 +93,11 @@ builder.Services.AddCascadingAuthenticationState();
 
 builder.Services.AddScoped<NodivraApiClient>();
 
+// ======================================================
+// Users
+//=======================================================
+builder.Services.AddScoped<Nodivra.Web.Services.NodivraProfileService>();
+
 
 var app = builder.Build();
 

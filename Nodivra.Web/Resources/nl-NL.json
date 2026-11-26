@@ -387,8 +387,24 @@
   "Users.M365ReadOnly": "Microsoft 365-gegevens worden beheerd vanuit de gekoppelde tenant.",
   "Users.EmailPlaceholder": "Bijvoorbeeld naam@bedrijf.nl",
   "Users.FirstNamePlaceholder": "Voornaam invoeren",
-  "Users.LastNamePlaceholder": "Achternaam invoeren"
+  "Users.LastNamePlaceholder": "Achternaam invoeren",
 
-
+  "Profile.Title": "Mijn profiel",
+  "Profile.Description": "Bekijk en beheer je persoonlijke gegevens en taalvoorkeur.",
+  "Profile.Loading": "Profiel laden...",
+  "Profile.LoadFailed": "Je profiel kon niet worden geladen.",
+  "Profile.AccountInformation": "Accountgegevens",
+  "Profile.PersonalInformation": "Persoonlijke gegevens",
+  "Profile.AccountReadOnly": "Gebruikersnaam, rol en accounttype kunnen hier niet worden gewijzigd.",
+  "Profile.M365ReadOnly": "Deze gegevens worden beheerd via Microsoft 365 en kunnen hier niet worden gewijzigd.",
+  "Profile.SaveDetails": "Gegevens opslaan",
+  "Profile.SaveSuccess": "Je persoonlijke gegevens zijn opgeslagen.",
+  "Profile.SaveFailed": "Je persoonlijke gegevens konden niet worden opgeslagen.",
+  "Profile.EmailConflict": "Dit e-mailadres is al in gebruik of de wijziging is niet toegestaan.",
+  "Profile.LanguageTitle": "Taalinstellingen",
+  "Profile.LanguageDescription": "Kies je voorkeurstaal. NODIVRA gebruikt deze taal automatisch wanneer je inlogt.",
+  "Profile.PreferredLanguage": "Voorkeurstaal",
+  "Profile.LanguageSaved": "Je voorkeurstaal is opgeslagen.",
+  "Profile.LanguageSaveFailed": "Je voorkeurstaal kon niet worden opgeslagen."
 
 }

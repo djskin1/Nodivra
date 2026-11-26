@@ -7,11 +7,16 @@
 @using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.AspNetCore.Components.Web
 @using Microsoft.JSInterop
+@using Nodivra.Web.Services
 
 @inject UiText L
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Hosting
+@inject NodivraProfileService ProfileService
+@inject AuthenticationStateProvider AuthenticationStateProvider
+@inject ILogger<MainLayout> Logger
+
 
 <div class="nd-shell"
      data-nv-theme="@(darkMode ? "dark" : "light")"
@@ -328,9 +333,9 @@
 
                                     <NavIcon Name="user" />
 
-                                    <span>
+                                    <a href="/profile" class="nd-profile-link" @onclick="CloseMenu">
                                         @L["Account.Profile"]
-                                    </span>
+                                    </a>
 
                                 </button>
 
@@ -460,16 +465,23 @@
 
     protected override void OnInitialized()
     {
-        languages = UiLanguageCatalog.Discover(
-            Hosting.ContentRootPath);
-
         Navigation.LocationChanged += OnLocationChanged;
+
+        // Also rerender MainLayout when Profile.razor
+        // changes the shared UiText language.
+        L.Changed += OnLanguageChanged;
+    }
+
+    private void OnLanguageChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
     }
 
     // ============================================
     // BROWSERVOORKEUREN LADEN
     // ============================================
 
+   
     protected override async Task OnAfterRenderAsync(
         bool firstRender)
     {
@@ -483,31 +495,82 @@
                     "import",
                     "./js/nodivra-preferences.js");
 
+            // ==========================================
+            // EXISTING BROWSER PREFERENCES
+            // ==========================================
+
             var theme =
                 await preferencesModule.InvokeAsync<string>(
                     "getTheme");
 
-            var language =
+            var browserLanguage =
                 await preferencesModule.InvokeAsync<string>(
                     "getLanguage");
 
             darkMode = theme == "dark";
 
-            if (UiLanguageCatalog.IsSupported(
-                    languages,
-                    language))
+            if (browserLanguage is "nl-NL" or "en-US")
             {
-                L.SetLanguage(language);
+                L.SetLanguage(browserLanguage);
+            }
+
+            // ==========================================
+            // SIGNED-IN USER PREFERENCE
+            //
+            // A saved profile language takes precedence
+            // over the existing browser language.
+            // ==========================================
+
+            var authenticationState =
+                await AuthenticationStateProvider
+                    .GetAuthenticationStateAsync();
+
+            if (authenticationState.User.Identity
+                    ?.IsAuthenticated == true)
+            {
+                try
+                {
+                    var profile =
+                        await ProfileService.GetAsync();
+
+                    var savedLanguage =
+                        profile.PreferredLanguage;
+
+                    if (savedLanguage is "nl-NL" or "en-US")
+                    {
+                        L.SetLanguage(savedLanguage);
+
+                        if (savedLanguage != browserLanguage)
+                        {
+                            await preferencesModule
+                                .InvokeVoidAsync(
+                                    "setLanguage",
+                                    savedLanguage);
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    // An unavailable profile endpoint may
+                    // not break the existing layout.
+                    // Keep the current browser language.
+
+                    Logger.LogWarning(
+                        ex,
+                        "Unable to load user language preference.");
+                }
             }
 
             StateHasChanged();
         }
-        catch (JSException)
+        catch (JSException ex)
         {
-            // Bestaande voorkeur behouden als
-            // browseropslag niet beschikbaar is.
+            Logger.LogWarning(
+                ex,
+                "Browser preferences are unavailable.");
         }
     }
+
 
     // ============================================
     // MOBIELE NAVIGATIE
@@ -543,26 +606,54 @@
     // TAAL
     // ============================================
 
+    
     private async Task ChangeLanguage(ChangeEventArgs args)
     {
         var language = args.Value?.ToString();
 
-        if (!UiLanguageCatalog.IsSupported(
-                languages,
-                language))
-        {
+        if (language is not ("nl-NL" or "en-US"))
             return;
-        }
 
-        L.SetLanguage(language!);
-
-        if (preferencesModule is not null)
+        try
         {
-            await preferencesModule.InvokeVoidAsync(
-                "setLanguage",
-                language!);
+            var authenticationState =
+                await AuthenticationStateProvider
+                    .GetAuthenticationStateAsync();
+
+            // Save the preferred language in SQL Server
+            // for an authenticated NODIVRA user.
+
+            if (authenticationState.User.Identity
+                    ?.IsAuthenticated == true)
+            {
+                await ProfileService.UpdateLanguageAsync(
+                    language);
+            }
+
+            // Apply to all components using UiText.
+            L.SetLanguage(language);
+
+            // Preserve the existing browser preference.
+            if (preferencesModule is not null)
+            {
+                await preferencesModule.InvokeVoidAsync(
+                    "setLanguage",
+                    language);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Do not claim the preference was saved
+            // when the profile API failed.
+
+            Logger.LogError(
+                ex,
+                "Changing NODIVRA language failed.");
+
+            StateHasChanged();
         }
     }
+
 
     // ============================================
     // APPARAAT ZOEKEN
@@ -607,6 +698,7 @@
     public async ValueTask DisposeAsync()
     {
         Navigation.LocationChanged -= OnLocationChanged;
+        L.Changed -= OnLanguageChanged;
 
         if (preferencesModule is not null)
         {

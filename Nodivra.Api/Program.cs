@@ -151,8 +151,12 @@ builder.Services
 
 builder.Services.AddNodivraPermissions();
 
+//=======================================================
+// users
+//=======================================================
 builder.Services.AddScoped<Nodivra.Infrastructure.Users.NodivraUserDirectoryRepository>();
 builder.Services.AddScoped<Nodivra.Infrastructure.Users.NodivraUserMutationRepository>();
+builder.Services.AddScoped<Nodivra.Infrastructure.Users.NodivraProfileRepository>();
 
 
 // ======================================================
@@ -234,6 +238,8 @@ if (!string.IsNullOrWhiteSpace(connectionString))
         {
             await NodivraSchemaUpgrader.ApplyAsync(
                 schemaConnection);
+
+            await NodivraProfileSchemaUpgrader.ApplyAsync(schemaConnection);
 
             app.Logger.LogInformation(
                 "NODIVRA database schema upgrades completed.");

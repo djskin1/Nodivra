@@ -387,8 +387,24 @@
   "Users.M365ReadOnly": "Microsoft 365 details are managed by the connected tenant.",
   "Users.EmailPlaceholder": "For example name@company.com",
   "Users.FirstNamePlaceholder": "Enter first name",
-  "Users.LastNamePlaceholder": "Enter last name"
+  "Users.LastNamePlaceholder": "Enter last name",
 
-
+  "Profile.Title": "My profile",
+  "Profile.Description": "View and manage your personal details and language preference.",
+  "Profile.Loading": "Loading profile...",
+  "Profile.LoadFailed": "Your profile could not be loaded.",
+  "Profile.AccountInformation": "Account information",
+  "Profile.PersonalInformation": "Personal information",
+  "Profile.AccountReadOnly": "Username, role and account type cannot be changed here.",
+  "Profile.M365ReadOnly": "These details are managed through Microsoft 365 and cannot be changed here.",
+  "Profile.SaveDetails": "Save details",
+  "Profile.SaveSuccess": "Your personal details have been saved.",
+  "Profile.SaveFailed": "Your personal details could not be saved.",
+  "Profile.EmailConflict": "This email address is already in use or the change is not permitted.",
+  "Profile.LanguageTitle": "Language settings",
+  "Profile.LanguageDescription": "Choose your preferred language. NODIVRA will use it automatically when you sign in.",
+  "Profile.PreferredLanguage": "Preferred language",
+  "Profile.LanguageSaved": "Your preferred language has been saved.",
+  "Profile.LanguageSaveFailed": "Your preferred language could not be saved."
 
 }
