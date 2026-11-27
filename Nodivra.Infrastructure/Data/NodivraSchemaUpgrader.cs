@@ -130,40 +130,52 @@ public static class NodivraSchemaUpgrader
     new(
     "20261127_004_AgentSecurity",
     """
-    IF OBJECT_ID(
-        N'dbo.AgentCredentials',
-        N'U'
-    ) IS NULL
+    -- ==========================================
+    -- AGENT CREDENTIALS TABLE
+    -- ==========================================
+
+    IF OBJECT_ID(N'dbo.AgentCredentials', N'U') IS NULL
     BEGIN
-        CREATE TABLE dbo.AgentCredentials
-        (
-            Id uniqueidentifier NOT NULL
-                CONSTRAINT PK_AgentCredentials
-                PRIMARY KEY,
+        EXEC(N'
+            CREATE TABLE dbo.AgentCredentials
+            (
+                Id uniqueidentifier NOT NULL
+                    CONSTRAINT PK_AgentCredentials
+                    PRIMARY KEY,
 
-            Name nvarchar(100) NOT NULL,
+                Name nvarchar(100) NOT NULL,
 
-            TokenHash nvarchar(64) NOT NULL,
+                TokenHash nvarchar(64) NOT NULL,
 
-            CreatedUtc datetimeoffset NOT NULL,
+                CreatedUtc datetimeoffset NOT NULL,
 
-            RevokedUtc datetimeoffset NULL
-        );
+                RevokedUtc datetimeoffset NULL
+            );
+        ');
     END;
+
+    -- ==========================================
+    -- AGENT TOKEN HASH INDEX
+    -- ==========================================
 
     IF NOT EXISTS
     (
         SELECT 1
         FROM sys.indexes
-        WHERE object_id =
-            OBJECT_ID(N'dbo.AgentCredentials')
+        WHERE object_id = OBJECT_ID(N'dbo.AgentCredentials')
           AND name = N'UX_AgentCredentials_TokenHash'
     )
     BEGIN
-        CREATE UNIQUE INDEX
-            UX_AgentCredentials_TokenHash
-        ON dbo.AgentCredentials(TokenHash);
+        EXEC(N'
+            CREATE UNIQUE INDEX
+                UX_AgentCredentials_TokenHash
+            ON dbo.AgentCredentials(TokenHash);
+        ');
     END;
+
+    -- ==========================================
+    -- VERIFY EXISTING DEVICES TABLE
+    -- ==========================================
 
     IF OBJECT_ID(N'dbo.Devices', N'U') IS NULL
     BEGIN
@@ -172,27 +184,41 @@ public static class NodivraSchemaUpgrader
             1;
     END;
 
-    IF COL_LENGTH(
-        N'dbo.Devices',
-        N'AgentId'
-    ) IS NULL
+    -- ==========================================
+    -- ADD AGENT ID COLUMN
+    -- ==========================================
+
+    IF COL_LENGTH(N'dbo.Devices', N'AgentId') IS NULL
     BEGIN
-        ALTER TABLE dbo.Devices
-        ADD AgentId uniqueidentifier NULL;
+        EXEC(N'
+            ALTER TABLE dbo.Devices
+            ADD AgentId uniqueidentifier NULL;
+        ');
     END;
+
+    -- ==========================================
+    -- AGENT FOREIGN KEY
+    -- ==========================================
 
     IF NOT EXISTS
     (
         SELECT 1
         FROM sys.foreign_keys
         WHERE name = N'FK_Devices_AgentCredentials'
+          AND parent_object_id = OBJECT_ID(N'dbo.Devices')
     )
     BEGIN
-        ALTER TABLE dbo.Devices
-        ADD CONSTRAINT FK_Devices_AgentCredentials
-        FOREIGN KEY (AgentId)
-        REFERENCES dbo.AgentCredentials(Id);
+        EXEC(N'
+            ALTER TABLE dbo.Devices
+            ADD CONSTRAINT FK_Devices_AgentCredentials
+            FOREIGN KEY (AgentId)
+            REFERENCES dbo.AgentCredentials(Id);
+        ');
     END;
+
+    -- ==========================================
+    -- UNIQUE DEVICE AGENT ID INDEX
+    -- ==========================================
 
     IF NOT EXISTS
     (
@@ -202,9 +228,11 @@ public static class NodivraSchemaUpgrader
           AND name = N'UX_Devices_AgentId'
     )
     BEGIN
-        CREATE UNIQUE INDEX UX_Devices_AgentId
-        ON dbo.Devices(AgentId)
-        WHERE AgentId IS NOT NULL;
+        EXEC(N'
+            CREATE UNIQUE INDEX UX_Devices_AgentId
+            ON dbo.Devices(AgentId)
+            WHERE AgentId IS NOT NULL;
+        ');
     END;
     """)
 

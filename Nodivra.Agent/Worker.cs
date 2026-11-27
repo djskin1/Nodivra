@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using Nodivra.Shared;
 
 namespace Nodivra.Agent;
@@ -7,16 +8,19 @@ public class Worker : BackgroundService
 {
     private readonly ILogger<Worker> _logger;
     private readonly IHttpClientFactory _httpClientFactory;
-    private readonly string _agentToken;
+    private readonly IHostEnvironment _environment;
+    private readonly IConfiguration _configuration;
 
     public Worker(
         ILogger<Worker> logger,
         IHttpClientFactory httpClientFactory,
-        string agentToken)
+        IHostEnvironment environment,
+        IConfiguration configuration)
     {
         _logger = logger;
         _httpClientFactory = httpClientFactory;
-        _agentToken = agentToken;
+        _environment = environment;
+        _configuration = configuration;
     }
 
     protected override async Task ExecuteAsync(
@@ -26,7 +30,7 @@ public class Worker : BackgroundService
             "NODIVRA Agent wordt gestart...");
 
         // ==============================================
-        // EXISTING INVENTORY COLLECTION
+        // INVENTORY COLLECTION
         // ==============================================
 
         var device = WindowsInventoryReader.Read(_logger);
@@ -47,36 +51,92 @@ public class Worker : BackgroundService
         using var client =
             _httpClientFactory.CreateClient("NodivraApi");
 
+        var waitingForRegistration = false;
+        var authenticationErrorLogged = false;
+
         try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
+                // ======================================
+                // LOAD AGENT CREDENTIAL
+                // ======================================
+
+                string agentToken;
+
+                try
+                {
+                    agentToken = AgentTokenStore.Load(
+                        _environment,
+                        _configuration);
+
+                    if (waitingForRegistration)
+                    {
+                        _logger.LogInformation(
+                            "Agentsleutel gevonden. " +
+                            "Beveiligde monitoring wordt gestart.");
+
+                        waitingForRegistration = false;
+                    }
+                }
+                catch (Exception ex) when (
+                    ex is InvalidOperationException ||
+                    ex is UnauthorizedAccessException ||
+                    ex is IOException ||
+                    ex is CryptographicException)
+                {
+                    if (!waitingForRegistration)
+                    {
+                        _logger.LogWarning(
+                            ex,
+                            "Agent heeft geen bruikbare " +
+                            "registratie. Wachten op " +
+                            "een geldige agentsleutel.");
+
+                        waitingForRegistration = true;
+                    }
+
+                    // De Agent blijft actief.
+                    // Controleer over 10 seconden opnieuw.
+                    await Task.Delay(
+                        TimeSpan.FromSeconds(10),
+                        stoppingToken);
+
+                    continue;
+                }
+
+                // ======================================
+                // AUTHENTICATED HEARTBEAT
+                // ======================================
+
                 device.TimestampUtc = DateTimeOffset.UtcNow;
 
                 try
                 {
-                    // ==================================
-                    // AUTHENTICATED HEARTBEAT
-                    // ==================================
-
-                    using var request = new HttpRequestMessage(
-                        HttpMethod.Post,
-                        "api/agents/heartbeat");
+                    using var request =
+                        new HttpRequestMessage(
+                            HttpMethod.Post,
+                            "api/agents/heartbeat");
 
                     request.Headers.Add(
                         "X-Nodivra-Agent-Token",
-                        _agentToken);
+                        agentToken);
 
-                    request.Content = JsonContent.Create(device);
+                    request.Content =
+                        JsonContent.Create(device);
 
-                    using var response = await client.SendAsync(
-                        request,
-                        stoppingToken);
+                    using var response =
+                        await client.SendAsync(
+                            request,
+                            stoppingToken);
 
                     if (response.IsSuccessStatusCode)
                     {
+                        authenticationErrorLogged = false;
+
                         _logger.LogInformation(
-                            "Heartbeat verzonden: {Computer} | {Time}",
+                            "Heartbeat verzonden: " +
+                            "{Computer} | {Time}",
                             device.ComputerName,
                             device.TimestampUtc);
                     }
@@ -84,17 +144,31 @@ public class Worker : BackgroundService
                         response.StatusCode ==
                         System.Net.HttpStatusCode.Unauthorized)
                     {
-                        _logger.LogError(
-                            "Agent-authenticatie geweigerd (401). " +
-                            "Controleer of de agentsleutel geldig is.");
+                        if (!authenticationErrorLogged)
+                        {
+                            _logger.LogWarning(
+                                "Agent-authenticatie geweigerd (401). " +
+                                "Controleer de agentsleutel " +
+                                "in Nodivra.");
+
+                            authenticationErrorLogged = true;
+                        }
+                    }
+                    else if (
+                        response.StatusCode ==
+                        System.Net.HttpStatusCode.Forbidden)
+                    {
+                        _logger.LogWarning(
+                            "Agent heeft onvoldoende " +
+                            "rechten (403).");
                     }
                     else if (
                         response.StatusCode ==
                         System.Net.HttpStatusCode.Conflict)
                     {
                         _logger.LogWarning(
-                            "Apparaatkoppeling ontbreekt of " +
-                            "er bestaat een naamconflict (409).");
+                            "Apparaatkoppeling ontbreekt " +
+                            "of er bestaat een naamconflict (409).");
                     }
                     else
                     {
@@ -107,15 +181,21 @@ public class Worker : BackgroundService
                 {
                     _logger.LogWarning(
                         ex,
-                        "Kan de NODIVRA API niet bereiken.");
+                        "Kan de NODIVRA API niet bereiken. " +
+                        "De Agent probeert opnieuw.");
                 }
                 catch (TaskCanceledException ex)
                     when (!stoppingToken.IsCancellationRequested)
                 {
                     _logger.LogWarning(
                         ex,
-                        "De API reageerde niet op tijd.");
+                        "API reageerde niet op tijd. " +
+                        "De Agent probeert opnieuw.");
                 }
+
+                // ======================================
+                // NEXT HEARTBEAT
+                // ======================================
 
                 await Task.Delay(
                     TimeSpan.FromSeconds(30),

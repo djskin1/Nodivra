@@ -5,8 +5,6 @@ using Nodivra.Agent;
 // AGENT PROVISIONING
 // ==============================================
 
-// De --provision-opdracht wordt alleen gebruikt
-// bij installatie of het vervangen van een sleutel.
 if (args.Contains(
     "--provision",
     StringComparer.OrdinalIgnoreCase))
@@ -57,13 +55,11 @@ if (args.Contains(
 
 var builder = Host.CreateApplicationBuilder(args);
 
-var agentToken = AgentTokenStore.Load(
-    builder.Environment,
-    builder.Configuration);
-
-// De worker krijgt dezelfde identiteit
-// gedurende zijn volledige levensduur.
-builder.Services.AddSingleton(agentToken);
+// De agentsleutel wordt NIET meer hier geladen.
+//
+// De Worker controleert zelf of registratie
+// aanwezig is en blijft draaien als dat
+// nog niet het geval is.
 
 builder.Services.AddHttpClient("NodivraApi", client =>
 {
@@ -81,10 +77,10 @@ builder.Services.AddHttpClient("NodivraApi", client =>
     }
 
     client.BaseAddress = uri;
-
     client.Timeout = TimeSpan.FromSeconds(10);
 });
 
+// Start de agent ook zonder geregistreerde sleutel.
 builder.Services.AddHostedService<Worker>();
 
 var host = builder.Build();
