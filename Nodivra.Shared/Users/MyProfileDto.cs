@@ -20,4 +20,18 @@ public sealed class MyProfileDto
     // Null means no saved preference yet.
     // The existing browser language remains the fallback.
     public string? PreferredLanguage { get; set; }
+
+    public string DisplayNameMode { get; set; } = "UserName";
+
+    public string DisplayName
+    {
+        get
+        {
+            if(DisplayNameMode == "FullName" && !string.IsNullOrWhiteSpace(FirstName) && !string.IsNullOrWhiteSpace(LastName))
+            {
+                return $"{FirstName.Trim()} {LastName.Trim()}";
+            }
+            return UserName;
+        }
+    }
 }

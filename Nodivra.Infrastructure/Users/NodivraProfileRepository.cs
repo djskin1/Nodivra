@@ -111,8 +111,11 @@ public sealed class NodivraProfileRepository
                     PreferredLanguage =
                         ReadString(reader, 5),
 
+                    DisplayNameMode =
+                        ReadString(reader, 6),
+
                     AccountSource =
-                        ReadString(reader, 6) ?? "Local"
+                        ReadString(reader, 7) ?? "Local"
                 };
             }
 
@@ -199,6 +202,31 @@ public sealed class NodivraProfileRepository
                 await connection.CloseAsync();
             }
         }
+    }
+
+    // ==================================================
+    // Display settings
+    // ==================================================
+
+    public async Task<bool> SetDisplayNameModeAsync(Guid userId, string mode, CancellationToken cancellationToken = default)
+    {
+        if (mode is not ("UserName" or "FullName"))
+        {
+            throw new ArgumentException(
+                "Invalid display name mode.",
+                nameof(mode));
+        }
+
+        var affected =
+            await _database.Database.ExecuteSqlInterpolatedAsync(
+                $"""
+             UPDATE [dbo].[Users]
+             SET [DisplayNameMode] = {mode}
+             WHERE [Id] = {userId}
+             """,
+                cancellationToken);
+
+        return affected == 1;
     }
 
     // ==================================================
@@ -387,4 +415,6 @@ public sealed class NodivraProfileRecord
     public string? LastName { get; set; }
 
     public string? PreferredLanguage { get; set; }
+
+    public string DisplayNameMode { get; set; } = "UserName";
 }

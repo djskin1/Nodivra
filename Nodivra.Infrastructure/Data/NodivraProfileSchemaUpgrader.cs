@@ -76,6 +76,27 @@ public static class NodivraProfileSchemaUpgrader
                 VALUES
                     (@migrationId, SYSUTCDATETIME());
             END;
+
+                        IF NOT EXISTS (
+                SELECT 1
+                FROM dbo.NodivraSchemaMigrations
+                WHERE MigrationId = N'20261127_002_UserDisplayNameMode'
+            )
+            BEGIN
+                IF COL_LENGTH(N'dbo.Users', N'DisplayNameMode') IS NULL
+                BEGIN
+                    ALTER TABLE dbo.Users
+                    ADD DisplayNameMode NVARCHAR(10) NOT NULL
+                        CONSTRAINT DF_NodivraUsers_DisplayNameMode
+                        DEFAULT (N'UserName');
+                END;
+
+                INSERT INTO dbo.NodivraSchemaMigrations
+                    (MigrationId, AppliedUtc)
+                VALUES
+                    (N'20261127_002_UserDisplayNameMode',
+                     SYSUTCDATETIME());
+            END;
             """;
 
         await using (var command = new SqlCommand(upgradeSql, connection, transaction))
