@@ -716,6 +716,12 @@
             }
             catch (JSDisconnectedException)
             {
+                // Blazor circuit is already disconnected.
+            }
+            catch (OperationCanceledException)
+            {
+                // JavaScript interop was canceled during
+                // navigation or page reload.
             }
         }
     }

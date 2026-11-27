@@ -405,6 +405,11 @@
   "Profile.LanguageDescription": "Kies je voorkeurstaal. NODIVRA gebruikt deze taal automatisch wanneer je inlogt.",
   "Profile.PreferredLanguage": "Voorkeurstaal",
   "Profile.LanguageSaved": "Je voorkeurstaal is opgeslagen.",
-  "Profile.LanguageSaveFailed": "Je voorkeurstaal kon niet worden opgeslagen."
+  "Profile.LanguageSaveFailed": "Je voorkeurstaal kon niet worden opgeslagen.",
+  "Profile.DisplayNameTitle": "Naamweergave",
+  "Profile.DisplayNameLabel": "Toon rechtsboven",
+  "Profile.DisplayUserName": "Gebruikersnaam",
+  "Profile.DisplayFullName": "Voornaam en achternaam",
+  "Profile.DisplayNameSaveFailed": "Naamweergave kon niet worden opgeslagen."
 
 }

@@ -405,6 +405,11 @@
   "Profile.LanguageDescription": "Choose your preferred language. NODIVRA will use it automatically when you sign in.",
   "Profile.PreferredLanguage": "Preferred language",
   "Profile.LanguageSaved": "Your preferred language has been saved.",
-  "Profile.LanguageSaveFailed": "Your preferred language could not be saved."
+  "Profile.LanguageSaveFailed": "Your preferred language could not be saved.",
+  "Profile.DisplayNameTitle": "Display name",
+  "Profile.DisplayNameLabel": "Show in the top bar",
+  "Profile.DisplayUserName": "Username",
+  "Profile.DisplayFullName": "First and last name",
+  "Profile.DisplayNameSaveFailed": "Could not save display name."
 
 }

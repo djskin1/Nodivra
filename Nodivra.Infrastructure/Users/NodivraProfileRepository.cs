@@ -70,6 +70,7 @@ public sealed class NodivraProfileRepository
                     [FirstName],
                     [LastName],
                     [PreferredLanguage],
+                    [DisplayNameMode],
                     {sourceExpression} AS [AccountSource]
                 FROM [dbo].[Users]
                 WHERE [Id] = @id;
@@ -112,7 +113,7 @@ public sealed class NodivraProfileRepository
                         ReadString(reader, 5),
 
                     DisplayNameMode =
-                        ReadString(reader, 6),
+                        ReadString(reader, 6) ?? "UserName",
 
                     AccountSource =
                         ReadString(reader, 7) ?? "Local"
