@@ -244,28 +244,57 @@
 
                 </button>
 
-                <h2 class="nd-section-title">
-                    @L["Passkeys.Title"]
-                </h2>
+                <div class="mt-4"
+                     data-passkey-area="login"
+                     data-message-required="@L["Passkeys.Error.Required"]"
+                     data-message-cancelled="@L["Passkeys.Error.Cancelled"]"
+                     data-message-failed="@L["Passkeys.Error.Failed"]"
+                     data-message-https="@L["Passkeys.Error.Https"]"
+                     data-message-expired="@L["Passkeys.Error.Expired"]">
 
-                <p class="nd-muted">
-                    @L["Passkeys.Description"]
-                </p>
+                    <div class="nd-divider"></div>
 
-                <label for="passkey-name">
-                    @L["Passkeys.Name"]
-                </label>
+                    <h2 class="nd-section-title">
+                        @L["Passkeys.SignIn"]
+                    </h2>
 
-                <input id="passkey-name"
-                       type="text"
-                       placeholder="@L["Passkeys.NamePlaceholder"]"
-                       data-passkey-name />
+                    <p class="nd-muted">
+                        @L["Passkeys.SignInDescription"]
+                    </p>
 
-                <button type="button"
-                        class="nd-btn"
-                        data-passkey-register>
-                    @L["Passkeys.Add"]
-                </button>
+                    <form>
+                        <AntiforgeryToken />
+                    </form>
+
+                    <div class="nd-field">
+                        <label for="passkey-login-username">
+                            @L["Login.UserName"]
+                        </label>
+
+                        <div class="nd-input-wrap">
+                            <input id="passkey-login-username"
+                                   type="text"
+                                   maxlength="100"
+                                   autocomplete="username"
+                                   autocapitalize="none"
+                                   spellcheck="false"
+                                   placeholder="@L["Login.UserNamePlaceholder"]"
+                                   data-passkey-username />
+                        </div>
+                    </div>
+
+                    <button type="button"
+                            class="nd-btn"
+                            style="width:100%;min-height:46px;"
+                            data-passkey-login>
+                        @L["Passkeys.SignIn"]
+                    </button>
+
+                    <div data-passkey-status
+                         role="status"
+                         aria-live="polite">
+                    </div>
+                </div>
 
             </form>
 

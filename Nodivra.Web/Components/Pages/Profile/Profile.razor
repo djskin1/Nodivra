@@ -504,6 +504,92 @@ else
     </section>
 
     <!-- ==========================================
+     PASSKEY MANAGEMENT
+     ========================================== -->
+    @if (IsLocal)
+    {
+        <section class="nd-panel mt-4"
+                 data-passkey-area="manage"
+                 data-message-required="@L["Passkeys.Error.Required"]"
+                 data-message-password="@L["Passkeys.Error.Password"]"
+                 data-message-expired="@L["Passkeys.Error.Expired"]"
+                 data-message-cancelled="@L["Passkeys.Error.Cancelled"]"
+                 data-message-failed="@L["Passkeys.Error.Failed"]"
+                 data-message-load="@L["Passkeys.Error.Load"]"
+                 data-message-https="@L["Passkeys.Error.Https"]"
+                 data-message-add-success="@L["Passkeys.AddSuccess"]"
+                 data-message-remove-success="@L["Passkeys.RemoveSuccess"]"
+                 data-message-remove-confirm="@L["Passkeys.RemoveConfirm"]"
+                 data-message-empty="@L["Passkeys.Empty"]"
+                 data-message-remove="@L["Passkeys.Remove"]">
+
+            <h2 class="nd-section-title">
+                @L["Passkeys.Title"]
+            </h2>
+
+            <div class="nd-divider"></div>
+
+            <p class="nd-muted">
+                @L["Passkeys.Description"]
+            </p>
+
+            <form>
+                <AntiforgeryToken />
+            </form>
+
+            <div class="nd-field">
+                <label for="passkey-name">
+                    @L["Passkeys.Name"]
+                </label>
+
+                <div class="nd-input-wrap">
+                    <input id="passkey-name"
+                           type="text"
+                           maxlength="100"
+                           autocomplete="off"
+                           placeholder="@L["Passkeys.NamePlaceholder"]"
+                           data-passkey-name />
+                </div>
+            </div>
+
+            <div class="nd-field">
+                <label for="passkey-password">
+                    @L["Passkeys.CurrentPassword"]
+                </label>
+
+                <div class="nd-input-wrap">
+                    <input id="passkey-password"
+                           type="password"
+                           autocomplete="current-password"
+                           data-passkey-password />
+                </div>
+            </div>
+
+            <button type="button"
+                    class="nd-btn"
+                    data-passkey-register>
+                @L["Passkeys.Add"]
+            </button>
+
+            <div data-passkey-status
+                 role="status"
+                 aria-live="polite">
+            </div>
+
+            <h3 class="nd-section-title mt-4">
+                @L["Passkeys.Registered"]
+            </h3>
+
+            <div data-passkey-list>
+                <p class="nd-muted">
+                    @L["Passkeys.Loading"]
+                </p>
+            </div>
+
+        </section>
+    }
+
+    <!-- ==========================================
          PREFERRED LANGUAGE
          ========================================== -->
 

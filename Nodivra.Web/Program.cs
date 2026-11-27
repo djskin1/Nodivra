@@ -149,17 +149,18 @@ builder.Services.AddSession(options =>
 
 builder.Services.AddFido2(options =>
 {
-    options.ServerDomain =
+    options.RPID =
         builder.Configuration["Passkeys:RpId"]
         ?? "localhost";
 
-    options.ServerName = "Nodivra";
+    options.RPName = "Nodivra";
 
-    options.Origins =
-    [
+    options.Origins = new HashSet<string>(
+        StringComparer.OrdinalIgnoreCase)
+    {
         builder.Configuration["Passkeys:Origin"]
         ?? "https://localhost:7224"
-    ];
+    };
 });
 
 var app = builder.Build();
