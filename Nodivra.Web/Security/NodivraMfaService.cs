@@ -140,6 +140,31 @@ public sealed class NodivraMfaService
                 "MFA is already enabled.");
         }
 
+        // ==============================================
+        // REUSE VALID PENDING MFA REGISTRATION
+        // ==============================================
+
+        var now = DateTimeOffset.UtcNow;
+
+        if (mfa is not null &&
+            mfa.PendingSecretProtected is not null &&
+            mfa.PendingExpiresUtc is not null &&
+            mfa.PendingExpiresUtc > now)
+        {
+            var existingSecret = _secretProtector.Unprotect(
+                mfa.PendingSecretProtected);
+
+            return new NodivraMfaSetup(
+                existingSecret,
+                NodivraTotp.GenerateQrDataUrl(
+                    user.UserName,
+                    existingSecret));
+        }
+
+        // ==============================================
+        // START NEW MFA REGISTRATION
+        // ==============================================
+
         var secret = NodivraTotp.GenerateSecret();
 
         if (mfa is null)
@@ -151,6 +176,20 @@ public sealed class NodivraMfaService
 
             db.UserMfa.Add(mfa);
         }
+
+        mfa.PendingSecretProtected =
+            _secretProtector.Protect(secret);
+
+        mfa.PendingExpiresUtc =
+            now.AddMinutes(10);
+
+        await db.SaveChangesAsync();
+
+        return new NodivraMfaSetup(
+            secret,
+            NodivraTotp.GenerateQrDataUrl(
+                user.UserName,
+                secret));
 
         // Only store the encrypted secret.
         mfa.PendingSecretProtected =
@@ -199,6 +238,36 @@ public sealed class NodivraMfaService
             .SingleOrDefaultAsync(x =>
                 x.UserId == userId);
 
+        // ==============================================
+        // MFA REGISTRATION DIAGNOSTICS
+        // TEMPORARY - REMOVE AFTER TESTING
+        // ==============================================
+
+        var now = DateTimeOffset.UtcNow;
+
+        var missingMfa = mfa is null;
+
+        var alreadyEnabled =
+            mfa?.EnabledUtc is not null;
+
+        var missingSecret =
+            mfa?.PendingSecretProtected is null;
+
+        var expiresAt =
+            mfa?.PendingExpiresUtc;
+
+        var registrationExpired =
+            expiresAt is null || expiresAt <= now;
+
+        System.Diagnostics.Debug.WriteLine(
+            "NODIVRA MFA DEBUG | " +
+            $"MissingMfa={missingMfa} | " +
+            $"AlreadyEnabled={alreadyEnabled} | " +
+            $"MissingSecret={missingSecret} | " +
+            $"RegistrationExpired={registrationExpired} | " +
+            $"ExpiresAt={expiresAt:O} | " +
+            $"ServerUtc={now:O}");
+
         // Important: null expiration is not valid.
         if (mfa is null ||
             mfa.EnabledUtc is not null ||
@@ -211,12 +280,31 @@ public sealed class NodivraMfaService
         }
 
         var secret = _secretProtector.Unprotect(
-            mfa.PendingSecretProtected);
+     mfa.PendingSecretProtected);
+        var submittedCode = (code ?? "").Trim();
 
-        if (!NodivraTotp.TryVerify(
-                secret,
-                code,
-                out var acceptedStep))
+        var isValid = NodivraTotp.TryVerify(
+            secret,
+            submittedCode,
+            out var acceptedStep);
+
+        // Temporary diagnostics without exposing secrets.
+        var totp = new OtpNet.Totp(
+            OtpNet.Base32Encoding.ToBytes(secret));
+
+        var currentCodeMatches = string.Equals(
+            submittedCode,
+            totp.ComputeTotp(),
+            StringComparison.Ordinal);
+
+        System.Diagnostics.Debug.WriteLine(
+            "NODIVRA MFA VERIFY | " +
+            $"CodeLength={submittedCode.Length} | " +
+            $"CurrentCodeMatches={currentCodeMatches} | " +
+            $"IsValid={isValid} | " +
+            $"ServerUtc={DateTimeOffset.UtcNow:O}");
+
+        if (!isValid)
         {
             return null;
         }
@@ -454,6 +542,7 @@ public sealed class NodivraMfaService
             .AsNoTracking()
             .SingleOrDefaultAsync(x =>
                 x.UserId == userId);
+
 
         if (mfa?.EnabledUtc is null ||
             mfa.SecretProtected is null)

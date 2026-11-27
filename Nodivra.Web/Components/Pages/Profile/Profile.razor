@@ -474,7 +474,8 @@ else
                            autocomplete="one-time-code"
                            maxlength="6"
                            disabled="@mfaBusy"
-                           @bind="mfaCode" />
+                           @bind="mfaCode"
+                           @bind:event="oninput" />
 
                 </div>
 
