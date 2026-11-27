@@ -1,13 +1,9 @@
 ﻿using System.Security.Claims;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Encodings.Web;
 
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-
-using Nodivra.Infrastructure.Data;
 
 namespace Nodivra.Api.Security;
 
@@ -16,81 +12,83 @@ public sealed class NodivraAgentAuthenticationHandler
 {
     public const string SchemeName = "NodivraAgent";
 
-    private readonly NodivraDbContext _database;
+    private readonly IConfiguration _configuration;
 
     public NodivraAgentAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
-        NodivraDbContext database)
+        IConfiguration configuration)
         : base(options, logger, encoder)
     {
-        _database = database;
+        _configuration = configuration;
     }
 
-    protected override async Task<AuthenticateResult>
+    protected override Task<AuthenticateResult>
         HandleAuthenticateAsync()
     {
+        // De server moet een geldige API-sleutel hebben.
+        var secret = _configuration["Security:AgentApiKey"];
+
+        if (!TryKeyBytes(secret, out var expected))
+        {
+            return Task.FromResult(
+                AuthenticateResult.Fail(
+                    "Agent API key not configured."));
+        }
+
+        // De agent moet dezelfde sleutel meesturen.
         if (!Request.Headers.TryGetValue(
-                "X-Nodivra-Agent-Token",
-                out var values))
+            "X-Nodivra-Agent-Token",
+            out var header))
         {
-            return AuthenticateResult.NoResult();
+            CryptographicOperations.ZeroMemory(expected);
+
+            return Task.FromResult(
+                AuthenticateResult.NoResult());
         }
 
-        if (values.Count != 1)
+        if (header.Count != 1 ||
+            !TryKeyBytes(header.ToString(), out var supplied))
         {
-            return AuthenticateResult.Fail(
-                "Invalid agent authentication.");
+            CryptographicOperations.ZeroMemory(expected);
+
+            return Task.FromResult(
+                AuthenticateResult.Fail(
+                    "Invalid agent API key."));
         }
 
-        var token = values.ToString().Trim();
+        bool valid;
 
-        if (token.Length != 64 ||
-            !token.All(Uri.IsHexDigit))
+        try
         {
-            return AuthenticateResult.Fail(
-                "Invalid agent authentication.");
+            // Vergelijk zonder tijdsafhankelijke
+            // vergelijking van sleutelbytes.
+            valid = CryptographicOperations.FixedTimeEquals(
+                expected,
+                supplied);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(expected);
+            CryptographicOperations.ZeroMemory(supplied);
         }
 
-        // Zowel hoofdletters als kleine letters accepteren.
-        var normalizedToken = token.ToUpperInvariant();
-
-        var tokenHash = Convert.ToHexString(
-            SHA256.HashData(
-                Encoding.ASCII.GetBytes(normalizedToken)));
-
-        // De database bepaalt of de agent nog actief is.
-        var agent = await _database.AgentCredentials
-            .AsNoTracking()
-            .Where(x =>
-                x.TokenHash == tokenHash &&
-                x.RevokedUtc == null)
-            .Select(x => new { x.Id })
-            .SingleOrDefaultAsync(
-                Context.RequestAborted);
-
-        if (agent is null)
+        if (!valid)
         {
-            return AuthenticateResult.Fail(
-                "Invalid agent authentication.");
+            return Task.FromResult(
+                AuthenticateResult.Fail(
+                    "Invalid agent API key."));
         }
 
-        // Deze claims behoren bij de agent.
-        // Niet bij een ingelogde Nodivra-gebruiker.
-        var claims = new[]
-        {
-            new Claim(
-                "agent_id",
-                agent.Id.ToString("D")),
-
-            new Claim(
-                ClaimTypes.NameIdentifier,
-                agent.Id.ToString("D"))
-        };
-
+        // Agent-authenticatie is gescheiden
+        // van gebruikersauthenticatie.
         var identity = new ClaimsIdentity(
-            claims,
+            [
+                new Claim(
+                    ClaimTypes.NameIdentifier,
+                    "Nodivra.AgentFleet")
+            ],
             SchemeName);
 
         var principal = new ClaimsPrincipal(identity);
@@ -99,6 +97,38 @@ public sealed class NodivraAgentAuthenticationHandler
             principal,
             SchemeName);
 
-        return AuthenticateResult.Success(ticket);
+        return Task.FromResult(
+            AuthenticateResult.Success(ticket));
+    }
+
+    private static bool TryKeyBytes(
+        string? value,
+        out byte[] bytes)
+    {
+        bytes = [];
+
+        if (string.IsNullOrWhiteSpace(value) ||
+            value.Length > 128)
+        {
+            return false;
+        }
+
+        try
+        {
+            var candidate = Convert.FromBase64String(value);
+
+            if (candidate.Length != 32)
+            {
+                CryptographicOperations.ZeroMemory(candidate);
+                return false;
+            }
+
+            bytes = candidate;
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 }

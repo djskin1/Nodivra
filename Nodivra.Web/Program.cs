@@ -97,8 +97,6 @@ builder.Services.AddCascadingAuthenticationState();
 
 builder.Services.AddScoped<NodivraApiClient>();
 
-builder.Services.AddScoped<NodivraAgentKeyService>();
-
 // ======================================================
 // Users
 //=======================================================

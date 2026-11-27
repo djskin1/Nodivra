@@ -11,8 +11,6 @@ public sealed class DeviceRecord
 
     public string ComputerName { get; set; } = "";
 
-    public Guid? AgentId { get; set; }
-
     public DateTimeOffset FirstSeenUtc { get; set; }
 
     public DateTimeOffset LastSeenUtc { get; set; }
@@ -22,5 +20,4 @@ public sealed class DeviceRecord
     public string AgentVersion { get; set; } = "";
 
     public string InventoryJson { get; set; } = "{}";
-  
 }
