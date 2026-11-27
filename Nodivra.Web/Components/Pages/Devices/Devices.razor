@@ -15,144 +15,384 @@
 
 <PageTitle>@L["App.Title"] - @L["Devices.Title"]</PageTitle>
 
-<h1>@L["Devices.Title"]</h1>
+<div class="nd-devices-page">
 
-<p>@L["Devices.Description"]</p>
+    <h1>@L["Devices.Title"]</h1>
 
-<button type="button"
-        class="btn btn-primary mb-3"
-        disabled="@isLoading"
-        @onclick="LoadDevicesAsync">
-    @L["Common.Refresh"]
-</button>
+    <p>@L["Devices.Description"]</p>
 
-@if (isLoading)
-{
-    <p>@L["Devices.Loading"]</p>
-}
-else if (hasLoadError)
-{
-    <div class="alert alert-danger" role="alert">
-        @L["Devices.Error.Load"]
-    </div>
-}
-else if (devices.Count == 0)
-{
-    <div class="alert alert-info" role="status">
-        @L["Devices.Empty"]
-    </div>
-}
-else
-{
-    <div class="row mb-3">
+    <button type="button"
+            class="btn btn-primary mb-3"
+            disabled="@isLoading"
+            @onclick="LoadDevicesAsync">
+        @L["Common.Refresh"]
+    </button>
 
-        <div class="col-md-4">
-            <div class="card p-3">
+    @if (isLoading)
+    {
+        <p>@L["Devices.Loading"]</p>
+    }
+    else if (hasLoadError)
+    {
+        <div class="alert alert-danger" role="alert">
+            @L["Devices.Error.Load"]
+        </div>
+    }
+    else if (devices.Count == 0)
+    {
+        <div class="alert alert-info" role="status">
+            @L["Devices.Empty"]
+        </div>
+    }
+    else
+    {
+        <!-- ==========================================
+             STATISTIEKEN
+             Desktop: 3 kolommen
+             Mobiel: 1 kolom
+             ========================================== -->
 
+        <div class="nd-devices-stats">
+
+            <div class="card nd-devices-stat">
                 <h5>@L["Dashboard.TotalDevices"]</h5>
-
                 <h2>@devices.Count</h2>
-
             </div>
-        </div>
 
-        <div class="col-md-4">
-            <div class="card p-3">
-
+            <div class="card nd-devices-stat">
                 <h5>@L["Devices.Online"]</h5>
-
                 <h2>@devices.Count(IsOnline)</h2>
-
             </div>
-        </div>
 
-        <div class="col-md-4">
-            <div class="card p-3">
-
+            <div class="card nd-devices-stat">
                 <h5>@L["Devices.Offline"]</h5>
-
                 <h2>@devices.Count(d => !IsOnline(d))</h2>
-
             </div>
+
         </div>
 
-    </div>
+        <!-- ==========================================
+             APPARATEN
+             Desktop: normale tabel
+             Mobiel: kaarten per apparaat
+             ========================================== -->
 
-    <table class="table table-striped">
+        <div class="nd-devices-table-wrap">
 
-        <thead>
-            <tr>
-                <th>@L["Devices.Name"]</th>
-                <th>@L["Devices.OperatingSystem"]</th>
-                <th>@L["Devices.CPU"]</th>
-                <th>@L["Devices.RAM"]</th>
-                <th>@L["Devices.Agent"]</th>
-                <th>@L["Devices.Status"]</th>
-            </tr>
-        </thead>
+            <table class="table table-striped nd-devices-table">
 
-        <tbody>
+                <thead>
+                    <tr>
+                        <th>@L["Devices.Name"]</th>
+                        <th>@L["Devices.OperatingSystem"]</th>
+                        <th>@L["Devices.CPU"]</th>
+                        <th>@L["Devices.RAM"]</th>
+                        <th>@L["Devices.Agent"]</th>
+                        <th>@L["Devices.Status"]</th>
+                    </tr>
+                </thead>
 
-            @foreach (var device in devices)
-            {
-                <tr>
+                <tbody>
+                    @foreach (var device in devices)
+                    {
+                        <tr>
 
-                    <td>
-                        <a href="@($"/devices/{Uri.EscapeDataString(device.ComputerName)}")"
-                           class="fw-semibold text-decoration-none">
+                            <td data-label='@L["Devices.Name"]'>
 
-                            @device.ComputerName
+                                <a href="@($"/devices/{Uri.EscapeDataString(device.ComputerName)}")"
+                                   class="fw-semibold text-decoration-none">
 
-                        </a>
-                    </td>
+                                    @device.ComputerName
 
-                    <td>
+                                </a>
 
-                        @device.OperatingSystem
+                            </td>
 
-                        <small class="d-block">
-                            @device.WindowsRelease
-                            (@device.OsBuild)
-                        </small>
+                            <td data-label='@L["Devices.OperatingSystem"]'>
 
-                    </td>
+                                @device.OperatingSystem
 
-                    <td>
-                        @(device.Processors?.FirstOrDefault()?.Name ?? L["Devices.NotAvailable"])
-                    </td>
+                                <small class="d-block">
+                                    @device.WindowsRelease
+                                    (@device.OsBuild)
+                                </small>
 
-                    <td>
-                        @(device.TotalMemoryGiB.ToString("N1", CultureInfo.GetCultureInfo(L.Language))) GiB
-                    </td>
+                            </td>
 
-                    <td>
-                        @device.AgentVersion
-                    </td>
+                            <td data-label='@L["Devices.CPU"]'>
 
-                    <td>
+                                @(device.Processors?.FirstOrDefault()?.Name
+                                    ?? L["Devices.NotAvailable"])
 
-                        @if (IsOnline(device))
-                        {
-                            <span class="badge bg-success">
-                                @L["Devices.Online"]
-                            </span>
-                        }
-                        else
-                        {
-                            <span class="badge bg-danger">
-                                @L["Devices.Offline"]
-                            </span>
-                        }
+                            </td>
 
-                    </td>
+                            <td data-label='@L["Devices.RAM"]'>
 
-                </tr>
-            }
+                                @(device.TotalMemoryGiB.ToString(
+                                    "N1",
+                                    CultureInfo.GetCultureInfo(L.Language))) GiB
 
-        </tbody>
+                            </td>
 
-    </table>
-}
+                            <td data-label='@L["Devices.Agent"]'>
+
+                                @device.AgentVersion
+
+                            </td>
+
+                            <td data-label='@L["Devices.Status"]'>
+
+                                @if (IsOnline(device))
+                                {
+                                    <span class="badge bg-success">
+                                        @L["Devices.Online"]
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger">
+                                        @L["Devices.Offline"]
+                                    </span>
+                                }
+
+                            </td>
+
+                        </tr>
+                    }
+                </tbody>
+
+            </table>
+
+        </div>
+    }
+
+</div>
+
+<style>
+    /* ==========================================
+       DEVICES PAGINA
+       Alleen van toepassing op Devices.razor
+       ========================================== */
+
+    .nd-devices-page {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    /* ==========================================
+       STATISTIEKBLOKKEN
+       ========================================== */
+
+    .nd-devices-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        width: 100%;
+        margin-bottom: 24px;
+    }
+
+    .nd-devices-stat {
+        min-width: 0;
+        padding: 20px;
+    }
+
+    .nd-devices-stat h5 {
+        margin: 0 0 12px;
+        font-size: 16px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .nd-devices-stat h2 {
+        margin: 0;
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    /* ==========================================
+       DESKTOP TABEL
+       ========================================== */
+
+    .nd-devices-table-wrap {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: auto;
+    }
+
+    .nd-devices-table {
+        width: 100%;
+        margin-bottom: 0;
+        vertical-align: middle;
+    }
+
+    .nd-devices-table th,
+    .nd-devices-table td {
+        padding: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    .nd-devices-table td small {
+        margin-top: 4px;
+    }
+
+    /* ==========================================
+       TABLET
+       ========================================== */
+
+    @@media (max-width: 900px) {
+
+        .nd-devices-stats {
+            gap: 12px;
+        }
+
+        .nd-devices-stat {
+            padding: 16px;
+        }
+
+        .nd-devices-stat h5 {
+            font-size: 14px;
+        }
+
+        .nd-devices-stat h2 {
+            font-size: 26px;
+        }
+
+    }
+
+    /* ==========================================
+       MOBIEL
+       ========================================== */
+
+    @@media (max-width: 767px) {
+
+        .nd-devices-page {
+            width: 100%;
+            max-width: 100%;
+            overflow-x: clip;
+        }
+
+        /* Statistieken onder elkaar */
+
+        .nd-devices-stats {
+            grid-template-columns: minmax(0, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .nd-devices-stat {
+            width: 100%;
+            min-height: 0;
+            padding: 16px;
+        }
+
+        .nd-devices-stat h5 {
+            margin-bottom: 8px;
+            font-size: 15px;
+        }
+
+        .nd-devices-stat h2 {
+            font-size: 26px;
+        }
+
+        /* De tabel wordt een lijst van kaarten */
+
+        .nd-devices-table-wrap {
+            overflow: visible;
+            max-width: 100%;
+        }
+
+        .nd-devices-table,
+        .nd-devices-table tbody,
+        .nd-devices-table tr,
+        .nd-devices-table td {
+            display: block;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+        }
+
+        .nd-devices-table thead {
+            display: none;
+        }
+
+        .nd-devices-table tbody {
+            display: grid;
+            gap: 14px;
+        }
+
+        .nd-devices-table tbody tr {
+            padding: 10px 14px;
+            border: 1px solid var(--nd-line);
+            border-radius: 12px;
+            background: var(--nd-panel);
+            overflow: hidden;
+        }
+
+        .nd-devices-table tbody td {
+            display: grid;
+            grid-template-columns: minmax(0, 38%) minmax(0, 1fr);
+            column-gap: 12px;
+            padding: 12px 0;
+            border: 0;
+            border-bottom: 1px solid var(--nd-line);
+            background: transparent;
+            color: var(--nd-text);
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+
+        .nd-devices-table tbody td:last-child {
+            border-bottom: 0;
+        }
+
+        /* Mobiele veldnamen uit de bestaande vertalingen */
+
+        .nd-devices-table tbody td::before {
+            content: attr(data-label);
+            color: var(--nd-muted);
+            font-size: 13px;
+            font-weight: 600;
+            overflow-wrap: anywhere;
+        }
+
+        .nd-devices-table tbody td small {
+            grid-column: 2;
+            margin-top: 4px;
+            font-size: 12px;
+        }
+
+        .nd-devices-table tbody td .badge {
+            justify-self: start;
+            align-self: start;
+        }
+
+    }
+
+    /* ==========================================
+       EXTRA KLEINE TELEFOONS
+       ========================================== */
+
+    @@media (max-width: 380px) {
+
+        .nd-devices-table tbody tr {
+            padding: 8px 12px;
+        }
+
+        .nd-devices-table tbody td {
+            grid-template-columns: minmax(0, 36%) minmax(0, 1fr);
+            column-gap: 8px;
+            font-size: 13px;
+        }
+
+        .nd-devices-table tbody td::before {
+            font-size: 12px;
+        }
+
+    }
+</style>
 
 @code {
 

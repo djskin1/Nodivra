@@ -1,5 +1,4 @@
-﻿
-using System.Data;
+﻿using System.Data;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,7 +18,7 @@ public static class NodivraSchemaUpgrader
     // ==================================================
     // DATABASE MIGRATIONS
     //
-    // Nieuwe upgrades later onderaan toevoegen.
+    // Nieuwe upgrades onderaan toevoegen.
     // Bestaande upgrade-ID's nooit wijzigen.
     // ==================================================
 
@@ -29,6 +28,11 @@ public static class NodivraSchemaUpgrader
 
     private static readonly SchemaMigration[] Migrations =
     [
+        // ==============================================
+        // USERS CONTACT FIELDS
+        // BESTAANDE MIGRATIE - ONGEWIJZIGD
+        // ==============================================
+
         new(
             "20261120_001_UsersContactFields",
             """
@@ -54,79 +58,158 @@ public static class NodivraSchemaUpgrader
             END;
             """),
 
+        // ==============================================
+        // MFA
+        // BESTAANDE MIGRATIE - ONGEWIJZIGD
+        // ==============================================
+
         new(
-    "20261127_003_UserMfa",
-    """
-    IF OBJECT_ID(N'dbo.UserMfa', N'U') IS NULL
-    BEGIN
-        CREATE TABLE dbo.UserMfa
-        (
-            UserId uniqueidentifier NOT NULL PRIMARY KEY,
+            "20261127_003_UserMfa",
+            """
+            IF OBJECT_ID(N'dbo.UserMfa', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.UserMfa
+                (
+                    UserId uniqueidentifier NOT NULL PRIMARY KEY,
 
-            SecretProtected nvarchar(max) NULL,
+                    SecretProtected nvarchar(max) NULL,
 
-            PendingSecretProtected nvarchar(max) NULL,
+                    PendingSecretProtected nvarchar(max) NULL,
 
-            PendingExpiresUtc datetimeoffset NULL,
+                    PendingExpiresUtc datetimeoffset NULL,
 
-            EnabledUtc datetimeoffset NULL,
+                    EnabledUtc datetimeoffset NULL,
 
-            LastAcceptedTimeStep bigint NULL,
+                    LastAcceptedTimeStep bigint NULL,
 
-            CONSTRAINT FK_UserMfa_Users
-                FOREIGN KEY (UserId)
-                REFERENCES dbo.Users(Id)
-                ON DELETE CASCADE
-        );
-    END;
+                    CONSTRAINT FK_UserMfa_Users
+                        FOREIGN KEY (UserId)
+                        REFERENCES dbo.Users(Id)
+                        ON DELETE CASCADE
+                );
+            END;
 
-    IF OBJECT_ID(
-        N'dbo.UserMfaRecoveryCode', N'U'
-    ) IS NULL
-    BEGIN
-        CREATE TABLE dbo.UserMfaRecoveryCode
-        (
-            UserId uniqueidentifier NOT NULL,
+            IF OBJECT_ID(
+                N'dbo.UserMfaRecoveryCode', N'U'
+            ) IS NULL
+            BEGIN
+                CREATE TABLE dbo.UserMfaRecoveryCode
+                (
+                    UserId uniqueidentifier NOT NULL,
 
-            CodeHash nvarchar(64) NOT NULL,
+                    CodeHash nvarchar(64) NOT NULL,
 
-            CONSTRAINT PK_UserMfaRecoveryCode
-                PRIMARY KEY (UserId, CodeHash),
+                    CONSTRAINT PK_UserMfaRecoveryCode
+                        PRIMARY KEY (UserId, CodeHash),
 
-            CONSTRAINT FK_UserMfaRecoveryCode_UserMfa
-                FOREIGN KEY (UserId)
-                REFERENCES dbo.UserMfa(UserId)
-                ON DELETE CASCADE
-        );
-    END;
+                    CONSTRAINT FK_UserMfaRecoveryCode_UserMfa
+                        FOREIGN KEY (UserId)
+                        REFERENCES dbo.UserMfa(UserId)
+                        ON DELETE CASCADE
+                );
+            END;
 
-    IF OBJECT_ID(
-        N'dbo.UserMfaLoginChallenge', N'U'
-    ) IS NULL
-    BEGIN
-        CREATE TABLE dbo.UserMfaLoginChallenge
-        (
-            Id uniqueidentifier NOT NULL PRIMARY KEY,
+            IF OBJECT_ID(
+                N'dbo.UserMfaLoginChallenge', N'U'
+            ) IS NULL
+            BEGIN
+                CREATE TABLE dbo.UserMfaLoginChallenge
+                (
+                    Id uniqueidentifier NOT NULL PRIMARY KEY,
 
-            UserId uniqueidentifier NOT NULL,
+                    UserId uniqueidentifier NOT NULL,
 
-            ExpiresUtc datetimeoffset NOT NULL,
+                    ExpiresUtc datetimeoffset NOT NULL,
 
-            AttemptsRemaining int NOT NULL,
+                    AttemptsRemaining int NOT NULL,
 
-            UsedUtc datetimeoffset NULL,
+                    UsedUtc datetimeoffset NULL,
 
-            CONSTRAINT FK_UserMfaLoginChallenge_Users
-                FOREIGN KEY (UserId)
-                REFERENCES dbo.Users(Id)
-                ON DELETE CASCADE
-        );
+                    CONSTRAINT FK_UserMfaLoginChallenge_Users
+                        FOREIGN KEY (UserId)
+                        REFERENCES dbo.Users(Id)
+                        ON DELETE CASCADE
+                );
 
-        CREATE INDEX IX_UserMfaLoginChallenge_Expires
-            ON dbo.UserMfaLoginChallenge(ExpiresUtc);
-    END;
-    """)
+                CREATE INDEX IX_UserMfaLoginChallenge_Expires
+                    ON dbo.UserMfaLoginChallenge(ExpiresUtc);
+            END;
+            """),
 
+        // ==============================================
+        // PASSKEYS
+        // NIEUWE MIGRATIE
+        // ==============================================
+
+        new(
+            "20261127_005_UserPasskeys",
+            """
+            IF OBJECT_ID(N'dbo.UserPasskeys', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.UserPasskeys
+                (
+                    Id uniqueidentifier NOT NULL,
+
+                    UserId uniqueidentifier NOT NULL,
+
+                    CredentialId varbinary(1024) NOT NULL,
+
+                    PublicKey varbinary(max) NOT NULL,
+
+                    UserHandle varbinary(16) NOT NULL,
+
+                    SignCount bigint NOT NULL
+                        CONSTRAINT DF_UserPasskeys_SignCount
+                        DEFAULT (0),
+
+                    Name nvarchar(100) NOT NULL,
+
+                    CreatedUtc datetimeoffset NOT NULL,
+
+                    LastUsedUtc datetimeoffset NULL,
+
+                    IsBackupEligible bit NOT NULL
+                        CONSTRAINT DF_UserPasskeys_BackupEligible
+                        DEFAULT (0),
+
+                    IsBackedUp bit NOT NULL
+                        CONSTRAINT DF_UserPasskeys_BackedUp
+                        DEFAULT (0),
+
+                    CONSTRAINT PK_UserPasskeys
+                        PRIMARY KEY (Id),
+
+                    CONSTRAINT FK_UserPasskeys_Users
+                        FOREIGN KEY (UserId)
+                        REFERENCES dbo.Users(Id)
+                        ON DELETE CASCADE
+                );
+            END;
+
+            IF NOT EXISTS
+            (
+                SELECT 1
+                FROM sys.indexes
+                WHERE object_id = OBJECT_ID(N'dbo.UserPasskeys')
+                  AND name = N'UX_UserPasskeys_CredentialId'
+            )
+            BEGIN
+                CREATE UNIQUE INDEX UX_UserPasskeys_CredentialId
+                    ON dbo.UserPasskeys(CredentialId);
+            END;
+
+            IF NOT EXISTS
+            (
+                SELECT 1
+                FROM sys.indexes
+                WHERE object_id = OBJECT_ID(N'dbo.UserPasskeys')
+                  AND name = N'IX_UserPasskeys_UserId'
+            )
+            BEGIN
+                CREATE INDEX IX_UserPasskeys_UserId
+                    ON dbo.UserPasskeys(UserId);
+            END;
+            """)
     ];
 
     // ==================================================
@@ -169,8 +252,7 @@ public static class NodivraSchemaUpgrader
                     IsolationLevel.Serializable,
                     cancellationToken);
 
-            // Prevent two installer instances from
-            // upgrading the same database simultaneously.
+            // Prevent simultaneous schema upgrades.
 
             await ExecuteAsync(
                 connection,
@@ -193,8 +275,7 @@ public static class NodivraSchemaUpgrader
                 """,
                 cancellationToken);
 
-            // The existing installer creates the base schema.
-            // Never silently create a second Users table.
+            // Base installer must already have created Users.
 
             await ExecuteAsync(
                 connection,
@@ -209,7 +290,9 @@ public static class NodivraSchemaUpgrader
                 """,
                 cancellationToken);
 
-            // Version tracking table.
+            // ==========================================
+            // MIGRATION HISTORY
+            // ==========================================
 
             await ExecuteAsync(
                 connection,
@@ -237,7 +320,9 @@ public static class NodivraSchemaUpgrader
                 """,
                 cancellationToken);
 
-            // Apply missing migrations in their defined order.
+            // ==========================================
+            // APPLY MISSING MIGRATIONS
+            // ==========================================
 
             foreach (var migration in Migrations)
             {
@@ -277,7 +362,7 @@ public static class NodivraSchemaUpgrader
                     cancellationToken);
             }
 
-            // Commit only after every upgrade succeeds.
+            // Everything succeeds or everything rolls back.
 
             await transaction.CommitAsync(cancellationToken);
         }
@@ -340,6 +425,10 @@ public static class NodivraSchemaUpgrader
         await command.ExecuteNonQueryAsync(
             cancellationToken);
     }
+
+    // ==================================================
+    // SQL PARAMETER HELPER
+    // ==================================================
 
     private static void AddParameter(
         DbCommand command,

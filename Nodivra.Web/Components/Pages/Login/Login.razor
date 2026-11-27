@@ -244,6 +244,29 @@
 
                 </button>
 
+                <h2 class="nd-section-title">
+                    @L["Passkeys.Title"]
+                </h2>
+
+                <p class="nd-muted">
+                    @L["Passkeys.Description"]
+                </p>
+
+                <label for="passkey-name">
+                    @L["Passkeys.Name"]
+                </label>
+
+                <input id="passkey-name"
+                       type="text"
+                       placeholder="@L["Passkeys.NamePlaceholder"]"
+                       data-passkey-name />
+
+                <button type="button"
+                        class="nd-btn"
+                        data-passkey-register>
+                    @L["Passkeys.Add"]
+                </button>
+
             </form>
 
             <a href="/login"

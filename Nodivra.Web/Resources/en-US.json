@@ -433,6 +433,29 @@
   "Profile.MfaSetupFailed": "MFA setup failed.",
   "Profile.MfaRecoveryCodes": "Recovery codes",
   "Profile.MfaRecoveryWarning": "Store these recovery codes securely. They are only shown once.",
-  "Profile.M365Security": "Account security is managed through Microsoft 365."
+  "Profile.M365Security": "Account security is managed through Microsoft 365.",
+
+  "Passkeys.Title": "Passkeys",
+  "Passkeys.Description": "Manage your passkeys for secure sign-in using Bitwarden, Windows Hello, or a security key.",
+  "Passkeys.SignIn": "Sign in with passkey",
+  "Passkeys.SignInDescription": "Use your saved passkey to sign in securely.",
+  "Passkeys.Name": "Passkey name",
+  "Passkeys.NamePlaceholder": "For example: Bitwarden",
+  "Passkeys.CurrentPassword": "Current password",
+  "Passkeys.Add": "Add passkey",
+  "Passkeys.Remove": "Remove",
+  "Passkeys.Registered": "Registered passkeys",
+  "Passkeys.Loading": "Loading passkeys...",
+  "Passkeys.Empty": "No passkeys registered yet.",
+  "Passkeys.AddSuccess": "The passkey was registered successfully.",
+  "Passkeys.RemoveSuccess": "The passkey was removed.",
+  "Passkeys.RemoveConfirm": "Are you sure you want to remove this passkey?",
+  "Passkeys.Error.Required": "Complete all required fields.",
+  "Passkeys.Error.Password": "The current password is incorrect.",
+  "Passkeys.Error.Expired": "The passkey request has expired.",
+  "Passkeys.Error.Cancelled": "The passkey operation was cancelled.",
+  "Passkeys.Error.Failed": "The passkey operation failed.",
+  "Passkeys.Error.Load": "Passkeys could not be loaded.",
+  "Passkeys.Error.Https": "Passkeys require a trusted HTTPS connection."
 
 }

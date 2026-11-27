@@ -1,3 +1,4 @@
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
@@ -7,9 +8,6 @@ using Nodivra.Infrastructure.Security;
 using Nodivra.Web.Components;
 using Nodivra.Web.Localization;
 using Nodivra.Web.Security;
-using System.Threading.RateLimiting;
-
-
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -132,6 +130,38 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
+// ======================================================
+// PASSKEYS / WEBAUTHN
+// ======================================================
+
+builder.Services.AddDistributedMemoryCache();
+
+builder.Services.AddSession(options =>
+{
+    options.Cookie.Name = ".Nodivra.Passkey.Session";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.IsEssential = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Lax;
+
+    options.IdleTimeout = TimeSpan.FromMinutes(5);
+});
+
+builder.Services.AddFido2(options =>
+{
+    options.ServerDomain =
+        builder.Configuration["Passkeys:RpId"]
+        ?? "localhost";
+
+    options.ServerName = "Nodivra";
+
+    options.Origins =
+    [
+        builder.Configuration["Passkeys:Origin"]
+        ?? "https://localhost:7224"
+    ];
+});
+
 var app = builder.Build();
 
 // ======================================================
@@ -141,6 +171,7 @@ app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseSession();
 
 // ======================================================
 // NODIVRA - DIRECT HTTP PAGE SECURITY
@@ -229,6 +260,7 @@ app.MapRazorComponents<App>()
 
 
 app.MapNodivraAuth();
+app.MapNodivraPasskeys();
 
 try
 {

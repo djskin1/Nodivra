@@ -433,6 +433,29 @@
   "Profile.MfaSetupFailed": "MFA instellen is mislukt.",
   "Profile.MfaRecoveryCodes": "Herstelcodes",
   "Profile.MfaRecoveryWarning": "Bewaar deze herstelcodes veilig. Ze worden slechts één keer getoond.",
-  "Profile.M365Security": "De beveiliging van dit account wordt beheerd via Microsoft 365."
+  "Profile.M365Security": "De beveiliging van dit account wordt beheerd via Microsoft 365.",
+
+  "Passkeys.Title": "Passkeys",
+  "Passkeys.Description": "Beheer je passkeys voor veilig aanmelden met Bitwarden, Windows Hello of een beveiligingssleutel.",
+  "Passkeys.SignIn": "Inloggen met passkey",
+  "Passkeys.SignInDescription": "Gebruik je opgeslagen passkey om veilig in te loggen.",
+  "Passkeys.Name": "Naam van de passkey",
+  "Passkeys.NamePlaceholder": "Bijvoorbeeld: Bitwarden",
+  "Passkeys.CurrentPassword": "Huidig wachtwoord",
+  "Passkeys.Add": "Passkey toevoegen",
+  "Passkeys.Remove": "Verwijderen",
+  "Passkeys.Registered": "Geregistreerde passkeys",
+  "Passkeys.Loading": "Passkeys worden geladen...",
+  "Passkeys.Empty": "Nog geen passkeys geregistreerd.",
+  "Passkeys.AddSuccess": "De passkey is succesvol geregistreerd.",
+  "Passkeys.RemoveSuccess": "De passkey is verwijderd.",
+  "Passkeys.RemoveConfirm": "Weet je zeker dat je deze passkey wilt verwijderen?",
+  "Passkeys.Error.Required": "Vul alle verplichte velden in.",
+  "Passkeys.Error.Password": "Het huidige wachtwoord is onjuist.",
+  "Passkeys.Error.Expired": "De passkeyaanvraag is verlopen.",
+  "Passkeys.Error.Cancelled": "De passkeybewerking is geannuleerd.",
+  "Passkeys.Error.Failed": "De passkeybewerking is mislukt.",
+  "Passkeys.Error.Load": "Passkeys konden niet worden geladen.",
+  "Passkeys.Error.Https": "Passkeys vereisen een vertrouwde HTTPS-verbinding."
 
 }
