@@ -81,7 +81,9 @@ public sealed class MyProfileController : ControllerBase
 
             LastName = record.LastName,
 
-            PreferredLanguage = record.PreferredLanguage
+            PreferredLanguage = record.PreferredLanguage,
+
+            DisplayNameMode = record.DisplayNameMode
         };
     }
 
@@ -253,5 +255,26 @@ public sealed class MyProfileController : ControllerBase
                 title: "Language update failed",
                 statusCode: 500);
         }
+    }
+
+    [HttpPut("display-name")]
+    public async Task<IActionResult> UpdateDisplayNameMode(
+    [FromBody] UpdateDisplayNameModeRequest request,
+    CancellationToken cancellationToken)
+    {
+        var userId = CurrentUserId();
+
+        if (userId is null)
+            return Unauthorized();
+
+        if (request.Mode is not ("UserName" or "FullName"))
+            return BadRequest();
+
+        var saved = await _profiles.SetDisplayNameModeAsync(
+            userId.Value,
+            request.Mode,
+            cancellationToken);
+
+        return saved ? NoContent() : NotFound();
     }
 }

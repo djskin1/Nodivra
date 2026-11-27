@@ -9,6 +9,7 @@
 @using Nodivra.Web.Services
 
 @inject NodivraProfileService ProfileService
+@inject NavigationManager Navigation
 @inject UiText L
 @inject IJSRuntime JS
 @inject ILogger<Profile> Logger
@@ -304,6 +305,46 @@ else
         }
     </section>
 
+    <section class="nd-panel mt-4">
+
+        <h2 class="nd-section-title">
+            @L["Profile.DisplayNameTitle"]
+        </h2>
+
+        <div class="nd-divider"></div>
+
+        <div class="nd-field">
+
+            <label for="profile-display-name">
+                @L["Profile.DisplayNameLabel"]
+            </label>
+
+            <select id="profile-display-name"
+                    value="@selectedDisplayNameMode"
+                    disabled="@savingDisplayName"
+                    @onchange="ChangeDisplayNameModeAsync">
+
+                <option value="UserName">
+                    @L["Profile.DisplayUserName"]
+                </option>
+
+                <option value="FullName">
+                    @L["Profile.DisplayFullName"]
+                </option>
+
+            </select>
+
+        </div>
+
+        @if (displayNameError is not null)
+        {
+            <div class="alert alert-danger">
+                @L[displayNameError]
+            </div>
+        }
+
+    </section>
+
     <!-- ==========================================
          PREFERRED LANGUAGE
          ========================================== -->
@@ -390,6 +431,10 @@ else
     private string? languageError;
     private string? languageSuccess;
 
+    private string selectedDisplayNameMode = "UserName";
+    private bool savingDisplayName;
+    private string? displayNameError;
+
     private bool IsLocal =>
         profile is not null &&
         string.Equals(
@@ -440,6 +485,8 @@ else
                 profile.PreferredLanguage is "nl-NL" or "en-US"
                     ? profile.PreferredLanguage
                     : L.Language;
+
+            selectedDisplayNameMode = profile.DisplayNameMode == "FullName" ? "FullName" : "Username";
         }
         catch (Exception ex)
         {
@@ -659,5 +706,47 @@ else
     public void Dispose()
     {
         L.Changed -= RefreshLanguage;
+    }
+
+    // ==============================================
+    // Displayname
+    // ==============================================
+
+    private async Task ChangeDisplayNameModeAsync(ChangeEventArgs e)
+    {
+        var mode = e.Value?.ToString();
+
+        if (mode is not ("UserName" or "FullName")
+            || savingDisplayName)
+        {
+            return;
+        }
+
+        savingDisplayName = true;
+        displayNameError = null;
+
+        try
+        {
+            await ProfileService.UpdateDisplayNameModeAsync(mode);
+
+            selectedDisplayNameMode = mode;
+            profile = await ProfileService.GetAsync();
+
+            Navigation.NavigateTo(
+                Navigation.Uri,
+                forceLoad: true);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Saving display name preference failed.");
+
+            displayNameError = "Profile.DisplayNameSaveFailed";
+        }
+        finally
+        {
+            savingDisplayName = false;
+        }
     }
 }

@@ -75,4 +75,25 @@ public sealed class NodivraProfileService
 
         response.EnsureSuccessStatusCode();
     }
+
+    // ==================================================
+    // Displayname
+    // ==================================================
+
+    public async Task UpdateDisplayNameModeAsync(
+    string mode,
+    CancellationToken cancellationToken = default)
+    {
+        using var client = await _api.CreateAsync();
+
+        using var response = await client.PutAsJsonAsync(
+            "api/profile/display-name",
+            new UpdateDisplayNameModeRequest
+            {
+                Mode = mode
+            },
+            cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+    }
 }

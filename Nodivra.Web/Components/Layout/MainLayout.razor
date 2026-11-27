@@ -301,7 +301,7 @@
                                 <NavIcon Name="user" />
 
                                 <span class="nd-user-menu-name">
-                                    @topbarUser.User.Identity?.Name
+                                    @(profileDisplayName ?? topbarUser.User.Identity?.Name)
                                 </span>
 
                                 <svg width="15"
@@ -452,6 +452,12 @@
         ?.Flag ?? "🌐";
 
     // ============================================
+    // Displayname
+    // ============================================
+
+    private string? profileDisplayName;
+
+    // ============================================
     // VERSIE
     // ============================================
 
@@ -481,7 +487,7 @@
     // BROWSERVOORKEUREN LADEN
     // ============================================
 
-   
+
     protected override async Task OnAfterRenderAsync(
         bool firstRender)
     {
@@ -532,6 +538,8 @@
                 {
                     var profile =
                         await ProfileService.GetAsync();
+
+                    profileDisplayName = profile.DisplayName;
 
                     var savedLanguage =
                         profile.PreferredLanguage;
