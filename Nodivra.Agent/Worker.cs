@@ -1,4 +1,3 @@
-
 using System.Net.Http.Json;
 using Nodivra.Shared;
 
@@ -8,13 +7,16 @@ public class Worker : BackgroundService
 {
     private readonly ILogger<Worker> _logger;
     private readonly IHttpClientFactory _httpClientFactory;
+    private readonly string _agentToken;
 
     public Worker(
         ILogger<Worker> logger,
-        IHttpClientFactory httpClientFactory)
+        IHttpClientFactory httpClientFactory,
+        string agentToken)
     {
         _logger = logger;
         _httpClientFactory = httpClientFactory;
+        _agentToken = agentToken;
     }
 
     protected override async Task ExecuteAsync(
@@ -23,12 +25,16 @@ public class Worker : BackgroundService
         _logger.LogInformation(
             "NODIVRA Agent wordt gestart...");
 
-        // Hardware één keer uitlezen bij starten.
+        // ==============================================
+        // EXISTING INVENTORY COLLECTION
+        // ==============================================
+
         var device = WindowsInventoryReader.Read(_logger);
+
         await WindowsExtendedInventoryReader.EnrichAsync(
-                device,
-                _logger,
-                stoppingToken);
+            device,
+            _logger,
+            stoppingToken);
 
         _logger.LogInformation(
             "Computer: {Computer} | Windows: {OS} | " +
@@ -49,9 +55,22 @@ public class Worker : BackgroundService
 
                 try
                 {
-                    using var response = await client.PostAsJsonAsync(
-                        "api/agents/heartbeat",
-                        device,
+                    // ==================================
+                    // AUTHENTICATED HEARTBEAT
+                    // ==================================
+
+                    using var request = new HttpRequestMessage(
+                        HttpMethod.Post,
+                        "api/agents/heartbeat");
+
+                    request.Headers.Add(
+                        "X-Nodivra-Agent-Token",
+                        _agentToken);
+
+                    request.Content = JsonContent.Create(device);
+
+                    using var response = await client.SendAsync(
+                        request,
                         stoppingToken);
 
                     if (response.IsSuccessStatusCode)
@@ -60,6 +79,22 @@ public class Worker : BackgroundService
                             "Heartbeat verzonden: {Computer} | {Time}",
                             device.ComputerName,
                             device.TimestampUtc);
+                    }
+                    else if (
+                        response.StatusCode ==
+                        System.Net.HttpStatusCode.Unauthorized)
+                    {
+                        _logger.LogError(
+                            "Agent-authenticatie geweigerd (401). " +
+                            "Controleer of de agentsleutel geldig is.");
+                    }
+                    else if (
+                        response.StatusCode ==
+                        System.Net.HttpStatusCode.Conflict)
+                    {
+                        _logger.LogWarning(
+                            "Apparaatkoppeling ontbreekt of " +
+                            "er bestaat een naamconflict (409).");
                     }
                     else
                     {
@@ -71,13 +106,15 @@ public class Worker : BackgroundService
                 catch (HttpRequestException ex)
                 {
                     _logger.LogWarning(
-                        ex, "Kan de NODIVRA API niet bereiken.");
+                        ex,
+                        "Kan de NODIVRA API niet bereiken.");
                 }
                 catch (TaskCanceledException ex)
                     when (!stoppingToken.IsCancellationRequested)
                 {
                     _logger.LogWarning(
-                        ex, "De API reageerde niet op tijd.");
+                        ex,
+                        "De API reageerde niet op tijd.");
                 }
 
                 await Task.Delay(

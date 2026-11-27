@@ -125,6 +125,87 @@ public static class NodivraSchemaUpgrader
         CREATE INDEX IX_UserMfaLoginChallenge_Expires
             ON dbo.UserMfaLoginChallenge(ExpiresUtc);
     END;
+    """),
+
+    new(
+    "20261127_004_AgentSecurity",
+    """
+    IF OBJECT_ID(
+        N'dbo.AgentCredentials',
+        N'U'
+    ) IS NULL
+    BEGIN
+        CREATE TABLE dbo.AgentCredentials
+        (
+            Id uniqueidentifier NOT NULL
+                CONSTRAINT PK_AgentCredentials
+                PRIMARY KEY,
+
+            Name nvarchar(100) NOT NULL,
+
+            TokenHash nvarchar(64) NOT NULL,
+
+            CreatedUtc datetimeoffset NOT NULL,
+
+            RevokedUtc datetimeoffset NULL
+        );
+    END;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id =
+            OBJECT_ID(N'dbo.AgentCredentials')
+          AND name = N'UX_AgentCredentials_TokenHash'
+    )
+    BEGIN
+        CREATE UNIQUE INDEX
+            UX_AgentCredentials_TokenHash
+        ON dbo.AgentCredentials(TokenHash);
+    END;
+
+    IF OBJECT_ID(N'dbo.Devices', N'U') IS NULL
+    BEGIN
+        THROW 51004,
+            'Devices table is missing.',
+            1;
+    END;
+
+    IF COL_LENGTH(
+        N'dbo.Devices',
+        N'AgentId'
+    ) IS NULL
+    BEGIN
+        ALTER TABLE dbo.Devices
+        ADD AgentId uniqueidentifier NULL;
+    END;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM sys.foreign_keys
+        WHERE name = N'FK_Devices_AgentCredentials'
+    )
+    BEGIN
+        ALTER TABLE dbo.Devices
+        ADD CONSTRAINT FK_Devices_AgentCredentials
+        FOREIGN KEY (AgentId)
+        REFERENCES dbo.AgentCredentials(Id);
+    END;
+
+    IF NOT EXISTS
+    (
+        SELECT 1
+        FROM sys.indexes
+        WHERE object_id = OBJECT_ID(N'dbo.Devices')
+          AND name = N'UX_Devices_AgentId'
+    )
+    BEGIN
+        CREATE UNIQUE INDEX UX_Devices_AgentId
+        ON dbo.Devices(AgentId)
+        WHERE AgentId IS NOT NULL;
+    END;
     """)
 
     ];

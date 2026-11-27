@@ -1,5 +1,5 @@
-﻿
-using System.Net;
+﻿using System.Net;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Data.SqlClient;
 
 namespace Nodivra.Api.Setup;
@@ -9,7 +9,11 @@ public static class SetupEndpoints
     public static IEndpointRouteBuilder MapSetupEndpoints(
         this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/setup");
+        // Setup mag zonder gebruikers-JWT.
+        // De endpoints zijn uitsluitend in Development
+        // geregistreerd en voeren eigen controles uit.
+        var group = app.MapGroup("/api/setup")
+            .AllowAnonymous();
 
         group.MapGet("/status", GetStatusAsync);
 
@@ -20,7 +24,13 @@ public static class SetupEndpoints
 
     private static bool IsLocalRequest(HttpContext context)
     {
-        var remoteIp = context.Connection.RemoteIpAddress;
+        var remoteIp =
+            context.Connection.RemoteIpAddress;
+
+        if (remoteIp?.IsIPv4MappedToIPv6 == true)
+        {
+            remoteIp = remoteIp.MapToIPv4();
+        }
 
         return remoteIp is not null &&
                IPAddress.IsLoopback(remoteIp);
@@ -32,7 +42,9 @@ public static class SetupEndpoints
         CancellationToken cancellationToken)
     {
         if (!IsLocalRequest(context))
+        {
             return Results.NotFound();
+        }
 
         var status = await service.GetStatusAsync(
             cancellationToken);
@@ -48,7 +60,9 @@ public static class SetupEndpoints
         CancellationToken cancellationToken)
     {
         if (!IsLocalRequest(context))
+        {
             return Results.NotFound();
+        }
 
         if (!guard.IsConfigured)
         {
@@ -57,11 +71,14 @@ public static class SetupEndpoints
                 statusCode: 503);
         }
 
-        var suppliedToken = context.Request.Headers[
-            "X-Nodivra-Setup-Token"].ToString();
+        var suppliedToken =
+            context.Request.Headers[
+                "X-Nodivra-Setup-Token"].ToString();
 
         if (!guard.IsValid(suppliedToken))
+        {
             return Results.Unauthorized();
+        }
 
         try
         {
