@@ -3,12 +3,16 @@
 @using System.ComponentModel.DataAnnotations
 @using System.Net
 @using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
 @using Microsoft.JSInterop
 @using Nodivra.Shared.Users
 @using Nodivra.Web.Localization
 @using Nodivra.Web.Services
+@using Nodivra.Web.Security
 
 @inject NodivraProfileService ProfileService
+@inject NodivraMfaService Mfa
+@inject AuthenticationStateProvider Authentication
 @inject NavigationManager Navigation
 @inject UiText L
 @inject IJSRuntime JS
@@ -345,6 +349,159 @@ else
 
     </section>
 
+    <!-- ==============================================
+     ACCOUNT SECURITY / MFA
+     ============================================== -->
+
+    <section class="nd-panel mt-4">
+
+        <h2 class="nd-section-title">
+            @L["Profile.MfaTitle"]
+        </h2>
+
+        <div class="nd-divider"></div>
+
+        @if (!IsLocal)
+        {
+            <!-- MICROSOFT 365 ACCOUNT -->
+
+            <p class="nd-muted">
+                @L["Profile.M365Security"]
+            </p>
+        }
+        else if (mfaEnabled)
+        {
+            <!-- MFA ENABLED -->
+
+            <div class="alert alert-success"
+                 role="status">
+
+                @L["Profile.MfaEnabled"]
+
+            </div>
+
+            @if (recoveryCodes is not null)
+            {
+                <h3 class="nd-section-title mt-3">
+                    @L["Profile.MfaRecoveryCodes"]
+                </h3>
+
+                <p class="nd-muted">
+                    @L["Profile.MfaRecoveryWarning"]
+                </p>
+
+                @foreach (var recoveryCode in recoveryCodes)
+                {
+                    <div class="mb-1">
+                        <code>@(recoveryCode)</code>
+                    </div>
+                }
+            }
+        }
+        else if (mfaSetup is null)
+        {
+            <!-- MFA NOT CONFIGURED -->
+
+            <div class="alert alert-warning">
+                @L["Profile.MfaNotConfigured"]
+            </div>
+
+            <p class="nd-muted">
+                @L["Profile.MfaDescription"]
+            </p>
+
+            <div class="nd-field">
+
+                <label for="mfa-password">
+                    @L["Profile.MfaCurrentPassword"]
+                </label>
+
+                <div class="nd-input-wrap">
+
+                    <input id="mfa-password"
+                           type="password"
+                           autocomplete="current-password"
+                           disabled="@mfaBusy"
+                           @bind="mfaPassword" />
+
+                </div>
+
+            </div>
+
+            <button type="button"
+                    class="nd-btn mt-2"
+                    disabled="@mfaBusy"
+                    @onclick="StartMfaAsync">
+
+                @L["Profile.MfaStart"]
+
+            </button>
+        }
+        else
+        {
+            <!-- MFA REGISTRATION -->
+
+            <p class="nd-muted">
+                @L["Profile.MfaScanQr"]
+            </p>
+
+            <img src="@mfaSetup.QrDataUrl"
+                 alt="Authenticator QR"
+                 width="220"
+                 height="220" />
+
+            <div class="nd-field mt-3">
+
+                <label>
+                    @L["Profile.MfaSecret"]
+                </label>
+
+                <code>@mfaSetup.Secret</code>
+
+            </div>
+
+            <div class="nd-field mt-3">
+
+                <label for="mfa-confirm-code">
+                    @L["Profile.MfaConfirmCode"]
+                </label>
+
+                <div class="nd-input-wrap">
+
+                    <input id="mfa-confirm-code"
+                           type="text"
+                           inputmode="numeric"
+                           autocomplete="one-time-code"
+                           maxlength="6"
+                           disabled="@mfaBusy"
+                           @bind="mfaCode" />
+
+                </div>
+
+            </div>
+
+            <button type="button"
+                    class="nd-btn mt-2"
+                    disabled="@mfaBusy"
+                    @onclick="ConfirmMfaAsync">
+
+                @L["Profile.MfaEnable"]
+
+            </button>
+        }
+
+        @if (mfaError is not null)
+        {
+            <div class="alert alert-danger mt-3"
+                 role="alert">
+
+                @L[mfaError]
+
+            </div>
+        }
+
+    </section>
+
     <!-- ==========================================
          PREFERRED LANGUAGE
          ========================================== -->
@@ -435,6 +592,18 @@ else
     private bool savingDisplayName;
     private string? displayNameError;
 
+    private bool mfaEnabled;
+    private bool mfaBusy;
+
+    private string mfaPassword = "";
+    private string mfaCode = "";
+
+    private string? mfaError;
+
+    private NodivraMfaSetup? mfaSetup;
+
+    private IReadOnlyList<string>? recoveryCodes;
+
     private bool IsLocal =>
         profile is not null &&
         string.Equals(
@@ -473,6 +642,12 @@ else
         try
         {
             profile = await ProfileService.GetAsync();
+
+            if (IsLocal)
+            {
+                mfaEnabled = await Mfa.IsEnabledAsync(
+                    profile.Id);
+            }
 
             edit = new UpdateLocalUserRequest
             {
@@ -747,6 +922,102 @@ else
         finally
         {
             savingDisplayName = false;
+        }
+    }
+
+    // ===============================================
+    // MFA Start
+    // ===============================================
+
+    private async Task StartMfaAsync()
+    {
+        if (!IsLocal || mfaBusy)
+        {
+            return;
+        }
+
+        mfaBusy = true;
+        mfaError = null;
+
+        try
+        {
+            var state =
+                await Authentication
+                    .GetAuthenticationStateAsync();
+
+            mfaSetup = await Mfa.StartSetupAsync(
+                state.User,
+                mfaPassword);
+
+            mfaPassword = "";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(
+                ex,
+                "MFA registration failed.");
+
+            mfaError = "Profile.MfaSetupFailed";
+
+            mfaPassword = "";
+        }
+        finally
+        {
+            mfaBusy = false;
+        }
+    }
+
+    // ==============================================
+    // CONFIRM MFA SETUP
+    // ==============================================
+
+    private async Task ConfirmMfaAsync()
+    {
+        if (!IsLocal ||
+            mfaBusy ||
+            mfaSetup is null)
+        {
+            return;
+        }
+
+        mfaBusy = true;
+        mfaError = null;
+
+        try
+        {
+            var state =
+                await Authentication
+                    .GetAuthenticationStateAsync();
+
+            var codes = await Mfa.ConfirmSetupAsync(
+                state.User,
+                mfaCode);
+
+            if (codes is null)
+            {
+                mfaError = "Profile.MfaInvalidCode";
+                return;
+            }
+
+            // MFA is now enabled.
+            recoveryCodes = codes;
+            mfaEnabled = true;
+
+            // Do not keep the QR code in page state.
+            mfaSetup = null;
+            mfaCode = "";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(
+                ex,
+                "MFA confirmation failed.");
+
+            mfaError = "Profile.MfaSetupFailed";
+        }
+        finally
+        {
+            mfaBusy = false;
         }
     }
 }

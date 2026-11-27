@@ -201,6 +201,8 @@
 
   "Security.AccessDenied": "Toegang geweigerd",
   "Security.NoPermission": "Je hebt geen toestemming om deze pagina te bekijken.",
+  "Security.MfaReminder": "Je account is nog niet beveiligd met multifactorauthenticatie.",
+  "Security.MfaConfigure": "MFA instellen",
 
   "Roles.Title": "Rollen en rechten",
   "Roles.Description": "Beheer gebruikersrollen en toegangsrechten binnen NODIVRA.",
@@ -345,6 +347,12 @@
   "Login.SignOut": "Uitloggen",
   "Login.UserNamePlaceholder": "Voer je gebruikersnaam in",
   "Login.PasswordPlaceholder": "Voer je wachtwoord in",
+  "Login.MfaTitle": "Multifactorauthenticatie",
+  "Login.MfaDescription": "Voer de code uit je authenticator-app in of gebruik een herstelcode.",
+  "Login.MfaCode": "MFA-code of herstelcode",
+  "Login.MfaVerify": "Verifiëren en inloggen",
+  "Login.MfaInvalid": "De code is ongeldig of de verificatie is verlopen.",
+  "Login.MfaRestart": "Opnieuw inloggen",
 
   "Account.Profile": "Mijn profiel",
 
@@ -410,6 +418,21 @@
   "Profile.DisplayNameLabel": "Toon rechtsboven",
   "Profile.DisplayUserName": "Gebruikersnaam",
   "Profile.DisplayFullName": "Voornaam en achternaam",
-  "Profile.DisplayNameSaveFailed": "Naamweergave kon niet worden opgeslagen."
+  "Profile.DisplayNameSaveFailed": "Naamweergave kon niet worden opgeslagen.",
+  "Profile.MfaTitle": "Accountbeveiliging",
+  "Profile.MfaDescription": "Gebruik een authenticator-app om je lokale account extra te beveiligen.",
+  "Profile.MfaEnabled": "Multifactorauthenticatie is ingeschakeld.",
+  "Profile.MfaNotConfigured": "Je hebt nog geen MFA ingesteld.",
+  "Profile.MfaCurrentPassword": "Huidig wachtwoord",
+  "Profile.MfaStart": "MFA instellen",
+  "Profile.MfaScanQr": "Scan deze QR-code met je authenticator-app.",
+  "Profile.MfaSecret": "Handmatige instelsleutel",
+  "Profile.MfaConfirmCode": "Zescijferige verificatiecode",
+  "Profile.MfaEnable": "MFA inschakelen",
+  "Profile.MfaInvalidCode": "De verificatiecode is ongeldig of verlopen.",
+  "Profile.MfaSetupFailed": "MFA instellen is mislukt.",
+  "Profile.MfaRecoveryCodes": "Herstelcodes",
+  "Profile.MfaRecoveryWarning": "Bewaar deze herstelcodes veilig. Ze worden slechts één keer getoond.",
+  "Profile.M365Security": "De beveiliging van dit account wordt beheerd via Microsoft 365."
 
 }

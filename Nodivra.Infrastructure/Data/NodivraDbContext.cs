@@ -71,4 +71,12 @@ public sealed class NodivraDbContext : DbContext
                 .IsRequired();
         });
     }
+
+    // =================================================
+    // MFA
+    // =================================================
+
+    public DbSet<UserMfaRecord> UserMfa => Set<UserMfaRecord>();
+    public DbSet<UserMfaRecoveryCodeRecord> MfaRecoveryCodes => Set<UserMfaRecoveryCodeRecord>();
+    public DbSet<UserMfaLoginChallengeRecord> MfaLoginChallenges => Set<UserMfaLoginChallengeRecord>();
 }

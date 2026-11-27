@@ -1,10 +1,14 @@
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Infrastructure.Security;
-using Nodivra.Web.Security;
 using Nodivra.Web.Components;
 using Nodivra.Web.Localization;
+using Nodivra.Web.Security;
+using System.Threading.RateLimiting;
+
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -98,10 +102,43 @@ builder.Services.AddScoped<NodivraApiClient>();
 //=======================================================
 builder.Services.AddScoped<Nodivra.Web.Services.NodivraProfileService>();
 
+// ======================================================
+// MFA services
+// ======================================================
+
+builder.Services.AddDataProtection().SetApplicationName("Nodivra.Web");
+builder.Services.AddScoped<NodivraMfaService>();
+builder.Services.AddScoped<Nodivra.Infrastructure.Users.NodivraProfileRepository>();
+
+// ======================================================
+// LOGIN RATE LIMITING
+// ======================================================
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode =
+        StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("nodivra-login", context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            context.Connection.RemoteIpAddress?.ToString()
+                ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+});
 
 var app = builder.Build();
 
-//Security
+// ======================================================
+// Security
+// ======================================================
+app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 

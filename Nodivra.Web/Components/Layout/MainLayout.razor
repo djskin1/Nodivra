@@ -12,6 +12,7 @@
 @inject UiText L
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
+@inject Nodivra.Web.Security.NodivraMfaService Mfa
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Hosting
 @inject NodivraProfileService ProfileService
 @inject AuthenticationStateProvider AuthenticationStateProvider
@@ -388,6 +389,23 @@
 
         </header>
 
+        @if (showMfaReminder)
+        {
+            <div class="alert alert-warning mx-3 mt-3"
+                 role="status">
+
+                @L["Security.MfaReminder"]
+
+                <a href="/profile"
+                   class="ms-2">
+
+                    @L["Security.MfaConfigure"]
+
+                </a>
+
+            </div>
+        }
+
         <!-- ======================================
              PAGINA-INHOUD
              ====================================== -->
@@ -420,6 +438,7 @@
 
     private bool menuOpen;
     private bool darkMode;
+    private bool showMfaReminder;
 
     private string searchQuery = "";
 
@@ -540,6 +559,14 @@
                         await ProfileService.GetAsync();
 
                     profileDisplayName = profile.DisplayName;
+
+                    showMfaReminder =
+                        string.Equals(
+                        profile.Source,
+                        "Local",
+                        StringComparison.OrdinalIgnoreCase)
+                         &&
+                        !await Mfa.IsEnabledAsync(profile.Id);
 
                     var savedLanguage =
                         profile.PreferredLanguage;

@@ -52,7 +52,81 @@ public static class NodivraSchemaUpgrader
                 ALTER TABLE [dbo].[Users]
                 ADD [LastName] nvarchar(100) NULL;
             END;
-            """)
+            """),
+
+        new(
+    "20261127_003_UserMfa",
+    """
+    IF OBJECT_ID(N'dbo.UserMfa', N'U') IS NULL
+    BEGIN
+        CREATE TABLE dbo.UserMfa
+        (
+            UserId uniqueidentifier NOT NULL PRIMARY KEY,
+
+            SecretProtected nvarchar(max) NULL,
+
+            PendingSecretProtected nvarchar(max) NULL,
+
+            PendingExpiresUtc datetimeoffset NULL,
+
+            EnabledUtc datetimeoffset NULL,
+
+            LastAcceptedTimeStep bigint NULL,
+
+            CONSTRAINT FK_UserMfa_Users
+                FOREIGN KEY (UserId)
+                REFERENCES dbo.Users(Id)
+                ON DELETE CASCADE
+        );
+    END;
+
+    IF OBJECT_ID(
+        N'dbo.UserMfaRecoveryCode', N'U'
+    ) IS NULL
+    BEGIN
+        CREATE TABLE dbo.UserMfaRecoveryCode
+        (
+            UserId uniqueidentifier NOT NULL,
+
+            CodeHash nvarchar(64) NOT NULL,
+
+            CONSTRAINT PK_UserMfaRecoveryCode
+                PRIMARY KEY (UserId, CodeHash),
+
+            CONSTRAINT FK_UserMfaRecoveryCode_UserMfa
+                FOREIGN KEY (UserId)
+                REFERENCES dbo.UserMfa(UserId)
+                ON DELETE CASCADE
+        );
+    END;
+
+    IF OBJECT_ID(
+        N'dbo.UserMfaLoginChallenge', N'U'
+    ) IS NULL
+    BEGIN
+        CREATE TABLE dbo.UserMfaLoginChallenge
+        (
+            Id uniqueidentifier NOT NULL PRIMARY KEY,
+
+            UserId uniqueidentifier NOT NULL,
+
+            ExpiresUtc datetimeoffset NOT NULL,
+
+            AttemptsRemaining int NOT NULL,
+
+            UsedUtc datetimeoffset NULL,
+
+            CONSTRAINT FK_UserMfaLoginChallenge_Users
+                FOREIGN KEY (UserId)
+                REFERENCES dbo.Users(Id)
+                ON DELETE CASCADE
+        );
+
+        CREATE INDEX IX_UserMfaLoginChallenge_Expires
+            ON dbo.UserMfaLoginChallenge(ExpiresUtc);
+    END;
+    """)
+
     ];
 
     // ==================================================

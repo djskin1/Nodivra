@@ -44,149 +44,217 @@
         </div>
     }
 
-    <form method="post"
-          action="/security/login">
+    @if (!MfaStep)
+    {
+        <form method="post"
+        action="/security/login">
 
-        <AntiforgeryToken />
+            <AntiforgeryToken />
 
-        <!-- GEBRUIKERSNAAM -->
+            <!-- GEBRUIKERSNAAM -->
 
-        <div class="nd-field">
+            <div class="nd-field">
 
-            <label for="nd-username">
-                @L["Login.UserName"]
-            </label>
+                <label for="nd-username">
+                    @L["Login.UserName"]
+                </label>
 
-            <div class="nd-input-wrap">
-
-                <svg width="19"
-                     height="19"
-                     viewBox="0 0 24 24"
-                     fill="none"
-                     stroke="currentColor"
-                     stroke-width="1.8"
-                     stroke-linecap="round"
-                     stroke-linejoin="round"
-                     aria-hidden="true">
-
-                    <circle cx="12" cy="8" r="4" />
-
-                    <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
-
-                </svg>
-
-                <input id="nd-username"
-                       name="UserName"
-                       type="text"
-                       placeholder="@L["Login.UserNamePlaceholder"]"
-                       autocomplete="username"
-                       maxlength="100"
-                       autocapitalize="none"
-                       spellcheck="false"
-                       required />
-
-            </div>
-
-        </div>
-
-        <!-- WACHTWOORD -->
-
-        <div class="nd-field">
-
-            <label for="nd-password">
-                @L["Login.Password"]
-            </label>
-
-            <div class="nd-input-wrap">
-
-                <svg width="19"
-                     height="19"
-                     viewBox="0 0 24 24"
-                     fill="none"
-                     stroke="currentColor"
-                     stroke-width="1.8"
-                     stroke-linecap="round"
-                     stroke-linejoin="round"
-                     aria-hidden="true">
-
-                    <rect x="4"
-                          y="10"
-                          width="16"
-                          height="11"
-                          rx="2" />
-
-                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-
-                </svg>
-
-                <input id="nd-password"
-                       name="Password"
-                       type="password"
-                       placeholder="@L["Login.PasswordPlaceholder"]"
-                       autocomplete="current-password"
-                       required />
-
-                <!-- WACHTWOORD TONEN / VERBERGEN -->
-
-                <button type="button"
-                        class="nd-icon-button"
-                        aria-controls="nd-password"
-                        aria-label="@L["Login.Password"]"
-                        title="@L["Login.Password"]"
-                        onclick="
-                    var input = document.getElementById('nd-password');
-
-                    if (input) {
-                    var isHidden = input.getAttribute('type') === 'password';
-
-                    input.setAttribute(
-                    'type',
-                    isHidden ? 'text' : 'password'
-                    );
-
-                    document.getElementById('nd-password-toggle')
-                    ?.setAttribute(
-                    'aria-pressed',
-                    String(isHidden)
-                    );
-                    }
-                    "
-                        id="nd-password-toggle"
-                        aria-pressed="false">
+                <div class="nd-input-wrap">
 
                     <svg width="19"
-                         height="19"
-                         viewBox="0 0 24 24"
-                         fill="none"
-                         stroke="currentColor"
-                         stroke-width="1.8"
-                         stroke-linecap="round"
-                         stroke-linejoin="round"
-                         aria-hidden="true">
+                    height="19"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true">
 
-                        <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                        <circle cx="12" cy="8" r="4" />
 
-                        <circle cx="12" cy="12" r="3" />
+                        <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
 
                     </svg>
 
-                </button>
+                    <input id="nd-username"
+                    name="UserName"
+                    type="text"
+                    placeholder="@L["Login.UserNamePlaceholder"]"
+                    autocomplete="username"
+                    maxlength="100"
+                    autocapitalize="none"
+                    spellcheck="false"
+                    required />
+
+                </div>
 
             </div>
 
+            <!-- WACHTWOORD -->
+
+            <div class="nd-field">
+
+                <label for="nd-password">
+                    @L["Login.Password"]
+                </label>
+
+                <div class="nd-input-wrap">
+
+                    <svg width="19"
+                    height="19"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true">
+
+                        <rect x="4"
+                        y="10"
+                        width="16"
+                        height="11"
+                        rx="2" />
+
+                        <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+
+                    </svg>
+
+                    <input id="nd-password"
+                    name="Password"
+                    type="password"
+                    placeholder="@L["Login.PasswordPlaceholder"]"
+                    autocomplete="current-password"
+                    required />
+
+                    <!-- WACHTWOORD TONEN / VERBERGEN -->
+
+                    <button type="button"
+                    class="nd-icon-button"
+                    aria-controls="nd-password"
+                    aria-label="@L["Login.Password"]"
+                    title="@L["Login.Password"]"
+                    onclick="
+                        var input = document.getElementById('nd-password');
+
+                        if (input) {
+                        var isHidden = input.getAttribute('type') === 'password';
+
+                        input.setAttribute(
+                        'type',
+                        isHidden ? 'text' : 'password'
+                        );
+
+                        document.getElementById('nd-password-toggle')
+                        ?.setAttribute(
+                        'aria-pressed',
+                        String(isHidden)
+                        );
+                        }
+                    "
+                    id="nd-password-toggle"
+                    aria-pressed="false">
+
+                        <svg width="19"
+                        height="19"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        stroke-width="1.8"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        aria-hidden="true">
+
+                            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+
+                            <circle cx="12" cy="12" r="3" />
+
+                        </svg>
+
+                    </button>
+
+                </div>
+
+            </div>
+
+            <!-- INLOGGEN -->
+
+            <button type="submit"
+            class="nd-btn"
+            style="width:100%;min-height:46px;">
+
+                @L["Login.SignIn"]
+
+            </button>
+
+        </form>
+    }
+
+    @if (MfaStep)
+    {
+        <div class="nd-field mt-3">
+
+            <h2 class="nd-section-title">
+                @L["Login.MfaTitle"]
+            </h2>
+
+            <p class="nd-muted">
+                @L["Login.MfaDescription"]
+            </p>
+
+            @if (MfaInvalid)
+            {
+                <div class="alert alert-danger"
+                     role="alert">
+
+                    @L["Login.MfaInvalid"]
+
+                </div>
+            }
+
+            <form method="post"
+                  action="/security/mfa/verify">
+
+                <AntiforgeryToken />
+
+                <label for="mfa-code">
+                    @L["Login.MfaCode"]
+                </label>
+
+                <div class="nd-input-wrap">
+
+                    <input id="mfa-code"
+                           name="Code"
+                           type="text"
+                           inputmode="text"
+                           autocomplete="one-time-code"
+                           maxlength="40"
+                           spellcheck="false"
+                           required
+                           autofocus />
+
+                </div>
+
+                <button type="submit"
+                        class="nd-btn mt-3"
+                        style="width:100%;min-height:46px;">
+
+                    @L["Login.MfaVerify"]
+
+                </button>
+
+            </form>
+
+            <a href="/login"
+               class="nd-muted d-inline-block mt-3">
+
+                @L["Login.MfaRestart"]
+
+            </a>
+
         </div>
-
-        <!-- INLOGGEN -->
-
-        <button type="submit"
-                class="nd-btn"
-                style="width:100%;min-height:46px;">
-
-            @L["Login.SignIn"]
-
-        </button>
-
-    </form>
+    }
 
 </section>
 
@@ -199,5 +267,19 @@
             .Query.Contains(
                 "invalid=1",
                 StringComparison.OrdinalIgnoreCase);
+
+    private bool MfaStep =>
+    new Uri(Navigation.Uri).Query.Contains(
+        "mfa=1",
+        StringComparison.OrdinalIgnoreCase)
+    ||
+    new Uri(Navigation.Uri).Query.Contains(
+        "mfa=invalid",
+        StringComparison.OrdinalIgnoreCase);
+
+    private bool MfaInvalid =>
+        new Uri(Navigation.Uri).Query.Contains(
+            "mfa=invalid",
+            StringComparison.OrdinalIgnoreCase);
 
 }

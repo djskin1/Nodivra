@@ -201,6 +201,8 @@
 
   "Security.AccessDenied": "Access denied",
   "Security.NoPermission": "You do not have permission to view this page.",
+  "Security.MfaReminder": "Your account is not yet protected with multi-factor authentication.",
+  "Security.MfaConfigure": "Set up MFA",
 
   "Roles.Title": "Roles and permissions",
   "Roles.Description": "Manage user roles and access permissions in NODIVRA.",
@@ -345,6 +347,12 @@
   "Login.SignOut": "Sign out",
   "Login.UserNamePlaceholder": "Enter your username",
   "Login.PasswordPlaceholder": "Enter your password",
+  "Login.MfaTitle": "Multi-factor authentication",
+  "Login.MfaDescription": "Enter the code from your authenticator app or use a recovery code.",
+  "Login.MfaCode": "MFA code or recovery code",
+  "Login.MfaVerify": "Verify and sign in",
+  "Login.MfaInvalid": "The code is invalid or verification has expired.",
+  "Login.MfaRestart": "Start sign-in again",
 
   "Account.Profile": "My profile",
 
@@ -410,6 +418,21 @@
   "Profile.DisplayNameLabel": "Show in the top bar",
   "Profile.DisplayUserName": "Username",
   "Profile.DisplayFullName": "First and last name",
-  "Profile.DisplayNameSaveFailed": "Could not save display name."
+  "Profile.DisplayNameSaveFailed": "Could not save display name.",
+  "Profile.MfaTitle": "Account security",
+  "Profile.MfaDescription": "Use an authenticator app to add extra security to your local account.",
+  "Profile.MfaEnabled": "Multi-factor authentication is enabled.",
+  "Profile.MfaNotConfigured": "MFA has not been configured yet.",
+  "Profile.MfaCurrentPassword": "Current password",
+  "Profile.MfaStart": "Set up MFA",
+  "Profile.MfaScanQr": "Scan this QR code with your authenticator app.",
+  "Profile.MfaSecret": "Manual setup key",
+  "Profile.MfaConfirmCode": "Six-digit verification code",
+  "Profile.MfaEnable": "Enable MFA",
+  "Profile.MfaInvalidCode": "The verification code is invalid or expired.",
+  "Profile.MfaSetupFailed": "MFA setup failed.",
+  "Profile.MfaRecoveryCodes": "Recovery codes",
+  "Profile.MfaRecoveryWarning": "Store these recovery codes securely. They are only shown once.",
+  "Profile.M365Security": "Account security is managed through Microsoft 365."
 
 }

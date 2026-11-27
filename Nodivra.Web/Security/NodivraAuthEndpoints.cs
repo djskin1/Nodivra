@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.RateLimiting;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Infrastructure.Entities;
 
@@ -21,7 +22,8 @@ public static class NodivraAuthEndpoints
             async (
                 HttpContext http,
                 IAntiforgery antiforgery,
-                NodivraDbContext database) =>
+                NodivraDbContext database,
+                NodivraMfaService mfa) =>
             {
                 await antiforgery.ValidateRequestAsync(http);
 
@@ -93,6 +95,23 @@ public static class NodivraAuthEndpoints
                     await database.SaveChangesAsync();
                 }
 
+                // ==============================================
+                // MFA REQUIRED?
+                // ==============================================
+
+                if (await mfa.IsEnabledAsync(user.Id))
+                {
+                    // Password was correct.
+                    // Do NOT issue the normal login cookie yet.
+
+                    await mfa.BeginLoginAsync(
+                        http,
+                        user.Id);
+
+                    return Results.LocalRedirect(
+                        "/login?mfa=1");
+                }
+
                 var claims = new[]
                 {
                     new Claim(
@@ -119,7 +138,8 @@ public static class NodivraAuthEndpoints
 
                 return Results.LocalRedirect("/");
             })
-            .AllowAnonymous();
+            .AllowAnonymous()
+            .RequireRateLimiting("nodivra-login");
 
         endpoints.MapPost(
             "/security/logout",
@@ -134,6 +154,75 @@ public static class NodivraAuthEndpoints
                 return Results.LocalRedirect("/login");
             })
             .RequireAuthorization();
+
+        // ==============================================
+        // VERIFY MFA DURING LOGIN
+        // ==============================================
+
+        endpoints.MapPost(
+            "/security/mfa/verify",
+            async (
+                HttpContext http,
+                IAntiforgery antiforgery,
+                NodivraMfaService mfa) =>
+            {
+                await antiforgery.ValidateRequestAsync(http);
+
+                if (!http.Request.HasFormContentType)
+                {
+                    return Results.BadRequest();
+                }
+
+                var form = await http.Request.ReadFormAsync();
+
+                var code = form["Code"]
+                    .ToString()
+                    .Trim();
+
+                var user = await mfa.FinishLoginAsync(
+                    http,
+                    code);
+
+                if (user is null)
+                {
+                    return Results.LocalRedirect(
+                        "/login?mfa=invalid");
+                }
+
+                // ======================================
+                // MFA SUCCESSFUL
+                // NORMAL AUTH COOKIE MAY NOW BE ISSUED
+                // ======================================
+
+                var claims = new[]
+                {
+            new Claim(
+                ClaimTypes.NameIdentifier,
+                user.Id.ToString()),
+
+            new Claim(
+                ClaimTypes.Name,
+                user.UserName)
+                };
+
+                var principal = new ClaimsPrincipal(
+                    new ClaimsIdentity(claims, Scheme));
+
+                await http.SignInAsync(
+                    Scheme,
+                    principal,
+                    new AuthenticationProperties
+                    {
+                        IsPersistent = false,
+
+                        ExpiresUtc =
+                            DateTimeOffset.UtcNow.AddHours(8)
+                    });
+
+                return Results.LocalRedirect("/");
+            })
+            .AllowAnonymous()
+            .RequireRateLimiting("nodivra-login");
 
         return endpoints;
     }
