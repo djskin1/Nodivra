@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Text.Json;
 
 using Microsoft.AspNetCore.Authentication;
@@ -591,6 +592,23 @@ app.MapDelete(
         }
     })
     .RequireAuthorization("devices.delete");
+
+// ======================================================
+// APP Versioning
+// ======================================================
+
+app.MapGet("/api/system/version", () =>
+{
+    var assembly = typeof(Program).Assembly;
+    var version = assembly.GetName().Version;
+
+    return Results.Ok(new
+    {
+        Component = "api",
+        Version = version is null ? "unkown" : $"{version.Major}.{version.Minor}." +
+            $"{Math.Max(0, version.Build)}"
+    });
+}).RequireAuthorization("pages.admin.systemversions.view");
 
 // ======================================================
 // RESTORE DEVICE INVENTORY

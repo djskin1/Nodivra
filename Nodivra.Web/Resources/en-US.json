@@ -496,7 +496,34 @@
   "Administration.Language.DefaultUsers": "Users without a personal preference",
   "Administration.Language.DefaultUsersDescription": "These users automatically receive the configured Nodivra default language.",
   "Administration.Language.PersonalUsers": "Users with a personal preference",
-  "Administration.Language.PersonalUsersDescription": "Their personal language remains unchanged when an administrator changes the default language."
+  "Administration.Language.PersonalUsersDescription": "Their personal language remains unchanged when an administrator changes the default language.",
+
+  "Versions.Title": "System versions",
+  "Versions.Description": "View installed Nodivra versions and available updates.",
+  "Versions.Loading": "Loading version information...",
+  "Versions.LoadFailed": "Version information could not be loaded.",
+  "Versions.Web": "Web console",
+  "Versions.Api": "API server",
+  "Versions.Agent": "Agent",
+  "Versions.Version": "Version",
+  "Versions.Devices": "Devices",
+  "Versions.RegisteredDevices": "Registered devices",
+  "Versions.RecentlyOnline": "Recently online",
+  "Versions.Status": "Status",
+  "Versions.Unknown": "Unknown",
+  "Versions.UpToDate": "Up to date",
+  "Versions.UpdateAvailable": "Update available",
+  "Versions.DevicesNeedUpdate": "devices have an update available.",
+  "Versions.ViewRelease": "View release",
+  "Versions.GitHubTitle": "GitHub update check",
+  "Versions.GitHubConnected": "GitHub is accessible. Published versions are shown below.",
+  "Versions.GitHubNotConfigured": "No GitHub update source has been configured.",
+  "Versions.GitHubUnavailable": "The GitHub repository is not accessible. Check whether the release source is publicly available.",
+  "Versions.GitHubFailed": "GitHub could not be checked. Update status is unknown.",
+  "Versions.NoRelease": "No published release yet",
+  "Versions.AgentDistribution": "Agent versions by device",
+  "Versions.NoDevices": "No devices have been registered yet."
+
 
 
 }

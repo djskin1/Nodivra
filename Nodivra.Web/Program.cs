@@ -168,6 +168,11 @@ builder.Services.AddFido2(options =>
 // ======================================================
 builder.Services.AddScoped<Nodivra.Web.Services.NodivraAppLanguageService>();
 
+// ======================================================
+// Versioning
+// ======================================================
+builder.Services.AddScoped<Nodivra.Web.Services.NodivraVersionService>();
+
 var app = builder.Build();
 
 // ======================================================

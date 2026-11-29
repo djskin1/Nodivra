@@ -1,0 +1,396 @@
+﻿@page "/administration/versions"
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Nodivra.Infrastructure.Security
+@using Nodivra.Web.Localization
+@using Nodivra.Web.Services
+
+@inject NodivraVersionService VersionService
+@inject AuthenticationStateProvider Authentication
+@inject NodivraAccessService Access
+@inject UiText L
+@inject ILogger<Versions> Logger
+
+@implements IDisposable
+
+<PageTitle>
+    @L["App.Title"] - @L["Versions.Title"]
+</PageTitle>
+
+<div class="nd-page-heading">
+    <div>
+        <h1 class="nd-page-title">
+            @L["Versions.Title"]
+        </h1>
+
+        <p class="nd-page-subtitle">
+            @L["Versions.Description"]
+        </p>
+    </div>
+
+    <button type="button"
+            class="nd-btn"
+            disabled="@loading"
+            @onclick="LoadAsync">
+
+        @L["Common.Refresh"]
+
+    </button>
+</div>
+
+@if (loading)
+{
+    <section class="nd-panel mt-4" role="status">
+        @L["Versions.Loading"]
+    </section>
+}
+else if (!canView)
+{
+    <section class="nd-panel mt-4">
+        <div class="alert alert-danger" role="alert">
+            @L["Users.NoPermission"]
+        </div>
+    </section>
+}
+else
+{
+    @if (errorKey is not null)
+    {
+        <div class="alert alert-danger mt-3" role="alert">
+            @L[errorKey]
+        </div>
+    }
+
+    <!-- ==========================================
+         COMPONENT VERSIONS
+         ========================================== -->
+
+    <div class="nd-details-grid mt-4">
+
+        <section class="nd-panel">
+            <h2 class="nd-section-title">
+                @L["Versions.Web"]
+            </h2>
+
+            <div class="nd-divider"></div>
+
+            <strong>@webVersion</strong>
+
+            <p class="nd-muted mt-2">
+                @UpdateLabel(
+                    webVersion,
+                    releases?.Web?.Version)
+            </p>
+
+            @if (WebUpdateAvailable)
+            {
+                <a class="nd-btn mt-2"
+                   href="@releases!.Web!.Url"
+                   target="_blank"
+                   rel="noopener noreferrer">
+
+                    @L["Versions.ViewRelease"]
+
+                </a>
+            }
+        </section>
+
+        <section class="nd-panel">
+            <h2 class="nd-section-title">
+                @L["Versions.Api"]
+            </h2>
+
+            <div class="nd-divider"></div>
+
+            <strong>
+                @(apiVersion ?? L["Versions.Unknown"])
+            </strong>
+
+            <p class="nd-muted mt-2">
+                @UpdateLabel(
+                    apiVersion,
+                    releases?.Api?.Version)
+            </p>
+
+            @if (ApiUpdateAvailable)
+            {
+                <a class="nd-btn mt-2"
+                   href="@releases!.Api!.Url"
+                   target="_blank"
+                   rel="noopener noreferrer">
+
+                    @L["Versions.ViewRelease"]
+
+                </a>
+            }
+        </section>
+
+        <section class="nd-panel">
+            <h2 class="nd-section-title">
+                @L["Versions.Agent"]
+            </h2>
+
+            <div class="nd-divider"></div>
+
+            <strong>
+                @agentVersions.Sum(x => x.DeviceCount)
+            </strong>
+
+            <p class="nd-muted mt-2">
+                @L["Versions.RegisteredDevices"]
+            </p>
+
+            @if (OutdatedAgents > 0)
+            {
+                <div class="alert alert-warning mt-2"
+                     role="status">
+
+                    @OutdatedAgents
+                    @L["Versions.DevicesNeedUpdate"]
+
+                </div>
+            }
+        </section>
+
+    </div>
+
+    <!-- ==========================================
+         GITHUB RELEASES
+         ========================================== -->
+
+    <section class="nd-panel mt-4">
+        <h2 class="nd-section-title">
+            @L["Versions.GitHubTitle"]
+        </h2>
+
+        <div class="nd-divider"></div>
+
+        <p class="nd-muted">
+            @GitHubStatus
+        </p>
+
+        @if (releases?.Status == "ok")
+        {
+            <div class="nd-details-grid">
+                <div>
+                    <strong>@L["Versions.Web"]</strong>
+                    <p>
+                        @(releases.Web?.Version ??
+                            L["Versions.NoRelease"])
+                    </p>
+                </div>
+
+                <div>
+                    <strong>@L["Versions.Api"]</strong>
+                    <p>
+                        @(releases.Api?.Version ??
+                            L["Versions.NoRelease"])
+                    </p>
+                </div>
+
+                <div>
+                    <strong>@L["Versions.Agent"]</strong>
+                    <p>
+                        @(releases.Agent?.Version ??
+                            L["Versions.NoRelease"])
+                    </p>
+                </div>
+            </div>
+        }
+    </section>
+
+    <!-- ==========================================
+         AGENT VERSION DISTRIBUTION
+         ========================================== -->
+
+    <section class="nd-panel mt-4">
+        <h2 class="nd-section-title">
+            @L["Versions.AgentDistribution"]
+        </h2>
+
+        <div class="nd-divider"></div>
+
+        @if (agentVersions.Count == 0)
+        {
+            <p class="nd-muted">
+                @L["Versions.NoDevices"]
+            </p>
+        }
+        else
+        {
+            <div class="nd-table-wrap">
+                <table class="nd-table">
+
+                    <thead>
+                        <tr>
+                            <th>@L["Versions.Version"]</th>
+                            <th>@L["Versions.Devices"]</th>
+                            <th>@L["Versions.RecentlyOnline"]</th>
+                            <th>@L["Versions.Status"]</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var item in agentVersions)
+                        {
+                            <tr @key="item.Version">
+                                <td>@item.Version</td>
+                                <td>@item.DeviceCount</td>
+                                <td>@item.OnlineCount</td>
+                                <td>
+                                    @UpdateLabel(
+                                        item.Version,
+                                        releases?.Agent?.Version)
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+
+                </table>
+            </div>
+        }
+
+    </section>
+}
+
+@code {
+
+    private bool loading = true;
+    private bool canView;
+
+    private string? errorKey;
+
+    private string webVersion = "";
+    private string? apiVersion;
+
+    private List<NodivraVersionService.AgentVersionCount>
+        agentVersions = [];
+
+    private NodivraVersionService.GitHubVersionResult?
+        releases;
+
+    private bool WebUpdateAvailable =>
+        NodivraVersionService.IsUpdateAvailable(
+            webVersion,
+            releases?.Web?.Version);
+
+    private bool ApiUpdateAvailable =>
+        NodivraVersionService.IsUpdateAvailable(
+            apiVersion,
+            releases?.Api?.Version);
+
+    private int OutdatedAgents =>
+        agentVersions
+            .Where(x =>
+                NodivraVersionService.IsUpdateAvailable(
+                    x.Version,
+                    releases?.Agent?.Version))
+            .Sum(x => x.DeviceCount);
+
+    private string GitHubStatus =>
+        releases?.Status switch
+        {
+            "ok" =>
+                L["Versions.GitHubConnected"],
+
+            "not_configured" =>
+                L["Versions.GitHubNotConfigured"],
+
+            "repository_unavailable" =>
+                L["Versions.GitHubUnavailable"],
+
+            "invalid_configuration" =>
+                L["Versions.GitHubUnavailable"],
+
+            _ =>
+                L["Versions.GitHubFailed"]
+        };
+
+    private string UpdateLabel(
+        string? installed,
+        string? published)
+    {
+        if (NodivraVersionService.ParseVersion(
+                installed) is null)
+        {
+            return L["Versions.Unknown"];
+        }
+
+        if (NodivraVersionService.ParseVersion(
+                published) is null)
+        {
+            return L["Versions.NoRelease"];
+        }
+
+        return NodivraVersionService.IsUpdateAvailable(
+            installed,
+            published)
+            ? L["Versions.UpdateAvailable"]
+            : L["Versions.UpToDate"];
+    }
+
+    protected override void OnInitialized()
+    {
+        L.Changed += RefreshLanguage;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        errorKey = null;
+
+        try
+        {
+            var state =
+                await Authentication.GetAuthenticationStateAsync();
+
+            var access =
+                await Access.GetAccessAsync(state.User);
+
+            canView = access.Allows(
+                "pages.admin.systemversions.view");
+
+            if (!canView)
+                return;
+
+            webVersion =
+                NodivraVersionService.GetWebVersion();
+
+            apiVersion =
+                await VersionService.GetApiVersionAsync();
+
+            agentVersions =
+                await VersionService.GetAgentVersionsAsync();
+
+            releases =
+                await VersionService.GetGitHubVersionsAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to load NODIVRA versions.");
+
+            errorKey = "Versions.LoadFailed";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private void RefreshLanguage()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= RefreshLanguage;
+    }
+}

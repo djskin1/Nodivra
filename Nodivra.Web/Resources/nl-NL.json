@@ -496,7 +496,34 @@
   "Administration.Language.DefaultUsers": "Gebruikers zonder persoonlijke voorkeur",
   "Administration.Language.DefaultUsersDescription": "Deze gebruikers krijgen automatisch de ingestelde standaardtaal van Nodivra.",
   "Administration.Language.PersonalUsers": "Gebruikers met een persoonlijke voorkeur",
-  "Administration.Language.PersonalUsersDescription": "Hun persoonlijke taal blijft behouden, ook wanneer de beheerder de standaardtaal wijzigt."
+  "Administration.Language.PersonalUsersDescription": "Hun persoonlijke taal blijft behouden, ook wanneer de beheerder de standaardtaal wijzigt.",
+
+  "Versions.Title": "Systeemversies",
+  "Versions.Description": "Bekijk de geïnstalleerde versies van Nodivra en beschikbare updates.",
+  "Versions.Loading": "Versiegegevens laden...",
+  "Versions.LoadFailed": "Versiegegevens konden niet worden geladen.",
+  "Versions.Web": "Webconsole",
+  "Versions.Api": "API-server",
+  "Versions.Agent": "Agent",
+  "Versions.Version": "Versie",
+  "Versions.Devices": "Apparaten",
+  "Versions.RegisteredDevices": "Geregistreerde apparaten",
+  "Versions.RecentlyOnline": "Recent online",
+  "Versions.Status": "Status",
+  "Versions.Unknown": "Onbekend",
+  "Versions.UpToDate": "Up-to-date",
+  "Versions.UpdateAvailable": "Update beschikbaar",
+  "Versions.DevicesNeedUpdate": "apparaten hebben een update beschikbaar.",
+  "Versions.ViewRelease": "Bekijk release",
+  "Versions.GitHubTitle": "GitHub-updatecontrole",
+  "Versions.GitHubConnected": "GitHub is bereikbaar. Gepubliceerde versies worden hieronder getoond.",
+  "Versions.GitHubNotConfigured": "Er is nog geen GitHub-updatebron ingesteld.",
+  "Versions.GitHubUnavailable": "De GitHub-repository is niet toegankelijk. Controleer of de releasebron openbaar beschikbaar is.",
+  "Versions.GitHubFailed": "GitHub kon niet worden gecontroleerd. De updatestatus is onbekend.",
+  "Versions.NoRelease": "Nog geen gepubliceerde release",
+  "Versions.AgentDistribution": "Agentversies per apparaat",
+  "Versions.NoDevices": "Er zijn nog geen apparaten geregistreerd."
+
 
 
 }

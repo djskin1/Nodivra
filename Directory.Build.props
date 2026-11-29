@@ -1,0 +1,41 @@
+
+<Project>
+
+  <!-- =============================================
+       NODIVRA CENTRAL VERSION REGISTRY
+       Only update via scripts/bump-versions.ps1
+       ============================================= -->
+
+  <PropertyGroup>
+    <NodivraAgentVersion>1.0.0</NodivraAgentVersion>
+    <NodivraApiVersion>1.0.0</NodivraApiVersion>
+    <NodivraWebVersion>1.0.0</NodivraWebVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nodivra.Agent'">
+    <Version>$(NodivraAgentVersion)</Version>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nodivra.Api'">
+    <Version>$(NodivraApiVersion)</Version>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nodivra.Web'">
+    <Version>$(NodivraWebVersion)</Version>
+  </PropertyGroup>
+
+  <!-- All other projects retain SDK version defaults. -->
+
+  <PropertyGroup Condition="
+    '$(MSBuildProjectName)' == 'Nodivra.Agent'
+    Or '$(MSBuildProjectName)' == 'Nodivra.Api'
+    Or '$(MSBuildProjectName)' == 'Nodivra.Web'">
+
+    <AssemblyVersion>$(Version).0</AssemblyVersion>
+    <FileVersion>$(Version).0</FileVersion>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+
+  </PropertyGroup>
+
+</Project>
