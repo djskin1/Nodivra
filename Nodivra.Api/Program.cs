@@ -225,6 +225,18 @@ builder.Services.Configure<AuthorizationOptions>(options =>
 // ======================================================
 builder.Services.AddScoped<Nodivra.Infrastructure.Security.NodivraAuditService>();
 
+// ==============================================
+// MICROSOFT 365 / MICROSOFT GRAPH
+// ==============================================
+
+builder.Services
+    .AddHttpClient<Nodivra.Api.Services.NodivraM365SyncService>()
+    .ConfigurePrimaryHttpMessageHandler(() =>
+        new HttpClientHandler
+        {
+            AllowAutoRedirect = false
+        });
+
 // ======================================================
 // BUILD APPLICATION
 // ======================================================

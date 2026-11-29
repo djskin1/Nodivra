@@ -6,6 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Nodivra.Infrastructure.Entities;
 
+// ==============================================
+// NODIVRA USER
+// ==============================================
+
 [Table("Users")]
 [Index(nameof(NormalizedUserName), IsUnique = true)]
 public sealed class NodivraUserRecord
@@ -25,7 +29,27 @@ public sealed class NodivraUserRecord
     public string PasswordHash { get; set; } = "";
 
     public bool IsActive { get; set; } = true;
+
+    // ==========================================
+    // ACCOUNT SOURCE
+    // ==========================================
+
+    [Required]
+    [MaxLength(20)]
+    public string Source { get; set; } = "Local";
+
+    // ==========================================
+    // MICROSOFT ENTRA ID
+    // ==========================================
+
+    public Guid? EntraTenantId { get; set; }
+
+    public Guid? EntraObjectId { get; set; }
 }
+
+// ==============================================
+// USER ROLE MEMBERSHIP
+// ==============================================
 
 [Table("UserRoles")]
 [PrimaryKey(nameof(UserId), nameof(RoleId))]

@@ -326,6 +326,52 @@ public static class NodivraSchemaUpgrader
                 CREATE INDEX IX_SecurityAuditEvents_ActorUserId
                 ON dbo.SecurityAuditEvents(ActorUserId, OccurredUtc DESC);
             END;
+            """),
+
+         // ==============================================
+        // MICROSOFT 365 USER IDENTITY
+        // ==============================================
+
+        new(
+            "20261129_003_M365UserIdentity",
+            """
+            IF COL_LENGTH(N'dbo.Users', N'Source') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Users
+                ADD [Source] nvarchar(20) NOT NULL
+                    CONSTRAINT DF_NodivraUsers_Source
+                    DEFAULT (N'Local');
+            END;
+
+            IF COL_LENGTH(N'dbo.Users', N'EntraTenantId') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Users
+                ADD [EntraTenantId] uniqueidentifier NULL;
+            END;
+
+            IF COL_LENGTH(N'dbo.Users', N'EntraObjectId') IS NULL
+            BEGIN
+                ALTER TABLE dbo.Users
+                ADD [EntraObjectId] uniqueidentifier NULL;
+            END;
+
+            IF NOT EXISTS
+            (
+                SELECT 1
+                FROM sys.indexes
+                WHERE object_id = OBJECT_ID(N'dbo.Users')
+                  AND name = N'UX_NodivraUsers_EntraIdentity'
+            )
+            BEGIN
+                CREATE UNIQUE INDEX UX_NodivraUsers_EntraIdentity
+                ON dbo.Users
+                (
+                    EntraTenantId,
+                    EntraObjectId
+                )
+                WHERE EntraTenantId IS NOT NULL
+                  AND EntraObjectId IS NOT NULL;
+            END;
             """)
     ];
 

@@ -58,10 +58,10 @@ public static class NodivraAuthEndpoints
                 var normalized = userName.ToUpperInvariant();
 
                 var user = await database.Users
-                    .FirstOrDefaultAsync(
-                        u => u.NormalizedUserName == normalized &&
-                             u.IsActive,
-                        http.RequestAborted);
+                    .FirstOrDefaultAsync(u =>
+                        u.NormalizedUserName == normalized &&
+                        u.IsActive &&
+                        u.Source == "Local");
 
                 if (user is null)
                 {
