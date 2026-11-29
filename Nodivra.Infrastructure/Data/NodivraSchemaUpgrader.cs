@@ -328,13 +328,17 @@ public static class NodivraSchemaUpgrader
             END;
             """),
 
-         // ==============================================
+        // ==============================================
         // MICROSOFT 365 USER IDENTITY
         // ==============================================
 
         new(
             "20261129_003_M365UserIdentity",
             """
+            -- ==========================================
+            -- ACCOUNT SOURCE
+            -- ==========================================
+
             IF COL_LENGTH(N'dbo.Users', N'Source') IS NULL
             BEGIN
                 ALTER TABLE dbo.Users
@@ -343,17 +347,38 @@ public static class NodivraSchemaUpgrader
                     DEFAULT (N'Local');
             END;
 
-            IF COL_LENGTH(N'dbo.Users', N'EntraTenantId') IS NULL
+            -- ==========================================
+            -- ENTRA TENANT ID
+            -- ==========================================
+
+            IF COL_LENGTH(
+                N'dbo.Users',
+                N'EntraTenantId'
+            ) IS NULL
             BEGIN
                 ALTER TABLE dbo.Users
                 ADD [EntraTenantId] uniqueidentifier NULL;
             END;
 
-            IF COL_LENGTH(N'dbo.Users', N'EntraObjectId') IS NULL
+            -- ==========================================
+            -- ENTRA OBJECT ID
+            -- ==========================================
+
+            IF COL_LENGTH(
+                N'dbo.Users',
+                N'EntraObjectId'
+            ) IS NULL
             BEGIN
                 ALTER TABLE dbo.Users
                 ADD [EntraObjectId] uniqueidentifier NULL;
             END;
+
+            -- ==========================================
+            -- CREATE UNIQUE INDEX
+            --
+            -- Dynamic SQL ensures SQL Server resolves
+            -- the new columns after ALTER TABLE.
+            -- ==========================================
 
             IF NOT EXISTS
             (
@@ -363,16 +388,21 @@ public static class NodivraSchemaUpgrader
                   AND name = N'UX_NodivraUsers_EntraIdentity'
             )
             BEGIN
-                CREATE UNIQUE INDEX UX_NodivraUsers_EntraIdentity
-                ON dbo.Users
-                (
-                    EntraTenantId,
-                    EntraObjectId
-                )
-                WHERE EntraTenantId IS NOT NULL
-                  AND EntraObjectId IS NOT NULL;
+                EXEC sys.sp_executesql N'
+                    CREATE UNIQUE INDEX
+                        UX_NodivraUsers_EntraIdentity
+                    ON dbo.Users
+                    (
+                        EntraTenantId,
+                        EntraObjectId
+                    )
+                    WHERE
+                        EntraTenantId IS NOT NULL
+                        AND EntraObjectId IS NOT NULL;
+                ';
             END;
-            """)
+            """),
+
     ];
 
     // ==================================================
