@@ -567,30 +567,7 @@
   "Audit.Event.Users.Updated": "Gebruikersgegevens gewijzigd",
   "Audit.Event.Users.Deleted": "Lokale gebruiker verwijderd",
   "Audit.Event.Roles.Created": "Rol aangemaakt",
-  "Audit.Event.Roles.PermissionsChanged": "Rolrechten gewijzigd",
-
-  "M365.Title": "Microsoft 365-koppeling",
-  "M365.Description": "Verbinding met Microsoft Entra ID en handmatige gebruikerssynchronisatie.",
-  "M365.Loading": "Microsoft 365-instellingen laden...",
-  "M365.Connection": "Verbindingsstatus",
-  "M365.ConnectionDescription": "Configureer Tenant ID, Client ID en Client Secret op de API-server. Geheimen worden niet in de browser opgeslagen.",
-  "M365.Configured": "Appregistratie geconfigureerd",
-  "M365.NotConfigured": "Nog niet geconfigureerd",
-  "M365.TestPreview": "Verbinding testen en voorbeeld bekijken",
-  "M365.Sync": "Gebruikers synchroniseren",
-  "M365.Preview": "Gebruikersvoorbeeld",
-  "M365.PreviewDescription": "Er worden maximaal 20 actieve interne gebruikers als voorbeeld getoond.",
-  "M365.Confirm": "Synchronisatie bevestigen",
-  "M365.ConfirmDescription": "Nieuwe accounts krijgen geen Nodivra-rol. Lokale accounts worden niet gewijzigd en ontbrekende M365-accounts worden niet verwijderd.",
-  "M365.Cancel": "Annuleren",
-  "M365.Completed": "Synchronisatie voltooid.",
-  "M365.Found": "Gevonden",
-  "M365.Created": "Aangemaakt",
-  "M365.Updated": "Bijgewerkt",
-  "M365.Skipped": "Overgeslagen wegens een conflict of ongeldige gegevens",
-  "M365.Error": "Microsoft 365 is niet bereikbaar, de rechten ontbreken of er is een synchronisatiefout. Controleer de API-logs.",
-  "Audit.Event.M365.UsersSynchronized": "Microsoft 365-gebruikers gesynchroniseerd"
-
+  "Audit.Event.Roles.PermissionsChanged": "Rolrechten gewijzigd"
 
 
 }

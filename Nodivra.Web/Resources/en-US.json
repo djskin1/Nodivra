@@ -567,29 +567,6 @@
   "Audit.Event.Users.Updated": "User details changed",
   "Audit.Event.Users.Deleted": "Local user deleted",
   "Audit.Event.Roles.Created": "Role created",
-  "Audit.Event.Roles.PermissionsChanged": "Role permissions changed",
-
-  "M365.Title": "Microsoft 365 connection",
-  "M365.Description": "Microsoft Entra ID connection and manual user synchronization.",
-  "M365.Loading": "Loading Microsoft 365 settings...",
-  "M365.Connection": "Connection status",
-  "M365.ConnectionDescription": "Configure Tenant ID, Client ID and Client Secret on the API server. Secrets are not stored in the browser.",
-  "M365.Configured": "Application registration configured",
-  "M365.NotConfigured": "Not configured yet",
-  "M365.TestPreview": "Test connection and preview users",
-  "M365.Sync": "Synchronize users",
-  "M365.Preview": "User preview",
-  "M365.PreviewDescription": "Up to 20 enabled member users are displayed as a preview.",
-  "M365.Confirm": "Confirm synchronization",
-  "M365.ConfirmDescription": "New accounts receive no Nodivra role. Local accounts remain unchanged and missing Microsoft 365 accounts are not deleted.",
-  "M365.Cancel": "Cancel",
-  "M365.Completed": "Synchronization completed.",
-  "M365.Found": "Found",
-  "M365.Created": "Created",
-  "M365.Updated": "Updated",
-  "M365.Skipped": "Skipped because of a conflict or invalid data",
-  "M365.Error": "Microsoft 365 is unreachable, permissions are insufficient, or synchronization failed. Check the API logs.",
-  "Audit.Event.M365.UsersSynchronized": "Microsoft 365 users synchronized"
-
+  "Audit.Event.Roles.PermissionsChanged": "Role permissions changed"
 
 }

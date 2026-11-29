@@ -58,9 +58,16 @@ public static class NodivraAuthEndpoints
                 var normalized = userName.ToUpperInvariant();
 
                 var user = await database.Users
+<<<<<<< HEAD
                     .FirstOrDefaultAsync(u =>
                         u.NormalizedUserName == normalized &&
                         u.IsActive);
+=======
+                    .FirstOrDefaultAsync(
+                        u => u.NormalizedUserName == normalized &&
+                             u.IsActive,
+                        http.RequestAborted);
+>>>>>>> parent of 144f62f (m365 nog niet werkend)
 
                 if (user is null)
                 {
