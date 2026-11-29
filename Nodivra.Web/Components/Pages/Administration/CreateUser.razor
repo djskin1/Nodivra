@@ -1,0 +1,759 @@
+﻿@page "/administration/users/create"
+
+@using System.ComponentModel.DataAnnotations
+@using System.Net
+@using System.Net.Http.Json
+@using Nodivra.Shared.Users
+@using Nodivra.Web.Localization
+@using Nodivra.Web.Security
+
+@inject NodivraApiClient Api
+@inject NavigationManager Navigation
+@inject UiText L
+@inject ILogger<CreateUser> Logger
+
+@implements IDisposable
+
+<PageTitle>
+    @L["App.Title"] - @L["Users.Create.Title"]
+</PageTitle>
+
+<!-- ==============================================
+     HEADER
+     ============================================== -->
+
+<div class="nd-page-heading">
+    <div>
+        <h1 class="nd-page-title">
+            @L["Users.Create.Title"]
+        </h1>
+
+        <p class="nd-page-subtitle">
+            @L["Users.Create.Description"]
+        </p>
+    </div>
+</div>
+
+@if (loading)
+{
+    <section class="nd-panel mt-4"
+             role="status">
+        @L["Users.Create.Loading"]
+    </section>
+}
+else
+{
+    <section class="nd-panel mt-4">
+
+        <h2 class="nd-section-title">
+            @L["Users.Create.AccountDetails"]
+        </h2>
+
+        <div class="nd-divider"></div>
+
+        <!-- ======================================
+             MESSAGES
+             ====================================== -->
+        @if (successKey is not null)
+        {
+            <div class="alert alert-success"
+                 role="status">
+
+                @L[successKey]
+
+                @if (!string.IsNullOrWhiteSpace(createdUserName))
+                {
+                    <strong>@createdUserName</strong>
+                }
+
+            </div>
+        }
+
+        @if (errorKey is not null)
+        {
+            <div class="alert alert-danger"
+                 role="alert">
+                @L[errorKey]
+            </div>
+        }
+
+        @if (roles.Count == 0)
+        {
+            <div class="alert alert-warning"
+                 role="alert">
+                @L["Users.Create.NoRoles"]
+            </div>
+        }
+        else
+        {
+            <form @onsubmit="CreateAsync"
+                  @onsubmit:preventDefault>
+
+                <div class="nd-details-grid">
+
+                    <!-- ==========================
+                         USERNAME
+                         ========================== -->
+
+                    <div class="nd-field">
+
+                        <label for="create-user-username">
+                            @L["Users.UserName"] *
+                        </label>
+
+                        <div class="nd-input-wrap">
+
+                            <svg class="nd-icon"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true">
+
+                                <circle cx="12" cy="8" r="4" />
+
+                                <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+
+                            </svg>
+
+                            <input id="create-user-username"
+                                   type="text"
+                                   maxlength="100"
+                                   minlength="3"
+                                   autocomplete="off"
+                                   autocapitalize="none"
+                                   spellcheck="false"
+                                   required
+                                   disabled="@busy"
+                                   @bind="model.UserName"
+                                   @bind:event="oninput" />
+
+                        </div>
+                    </div>
+
+                    <!-- ==========================
+                         EMAIL
+                         ========================== -->
+
+                    <div class="nd-field">
+
+                        <label for="create-user-email">
+                            @L["Users.Email"] *
+                        </label>
+
+                        <div class="nd-input-wrap">
+
+                            <svg class="nd-icon"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true">
+
+                                <rect x="3"
+                                      y="5"
+                                      width="18"
+                                      height="14"
+                                      rx="2" />
+
+                                <path d="m3 7 9 6 9-6" />
+
+                            </svg>
+
+                            <input id="create-user-email"
+                                   type="email"
+                                   maxlength="254"
+                                   autocomplete="off"
+                                   placeholder="@L["Users.EmailPlaceholder"]"
+                                   required
+                                   disabled="@busy"
+                                   @bind="model.Email"
+                                   @bind:event="oninput" />
+
+                        </div>
+                    </div>
+
+                    <!-- ==========================
+                         FIRST NAME
+                         ========================== -->
+
+                    <div class="nd-field">
+
+                        <label for="create-user-firstname">
+                            @L["Users.FirstName"]
+                        </label>
+
+                        <div class="nd-input-wrap">
+
+                            <svg class="nd-icon"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true">
+
+                                <circle cx="12" cy="8" r="4" />
+
+                                <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+
+                            </svg>
+
+                            <input id="create-user-firstname"
+                                   type="text"
+                                   maxlength="100"
+                                   autocomplete="given-name"
+                                   placeholder="@L["Users.FirstNamePlaceholder"]"
+                                   disabled="@busy"
+                                   @bind="model.FirstName"
+                                   @bind:event="oninput" />
+
+                        </div>
+                    </div>
+
+                    <!-- ==========================
+                         LAST NAME
+                         ========================== -->
+
+                    <div class="nd-field">
+
+                        <label for="create-user-lastname">
+                            @L["Users.LastName"]
+                        </label>
+
+                        <div class="nd-input-wrap">
+
+                            <svg class="nd-icon"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true">
+
+                                <circle cx="12" cy="8" r="4" />
+
+                                <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+
+                                <path d="M17 3.5a4 4 0 0 1 0 9" />
+
+                            </svg>
+
+                            <input id="create-user-lastname"
+                                   type="text"
+                                   maxlength="100"
+                                   autocomplete="family-name"
+                                   placeholder="@L["Users.LastNamePlaceholder"]"
+                                   disabled="@busy"
+                                   @bind="model.LastName"
+                                   @bind:event="oninput" />
+
+                        </div>
+                    </div>
+
+                    <!-- ==========================
+                         ACCOUNT TYPE
+                         ========================== -->
+
+                    <div class="nd-field">
+
+                        <label for="create-user-source">
+                            @L["Users.Source"]
+                        </label>
+
+                        <div class="nd-input-wrap">
+
+                            <svg class="nd-icon"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true">
+
+                                <rect x="3"
+                                      y="4"
+                                      width="18"
+                                      height="16"
+                                      rx="2" />
+
+                                <path d="M3 10h18M8 4v16" />
+
+                            </svg>
+
+                            <input id="create-user-source"
+                                   type="text"
+                                   value="@L["Users.Local"]"
+                                   readonly />
+
+                        </div>
+                    </div>
+
+                    <!-- ==========================
+                         ROLE
+                         ========================== -->
+
+                    <div class="nd-field">
+
+                        <label for="create-user-role">
+                            @L["Users.Role"] *
+                        </label>
+
+                        <div class="nd-input-wrap">
+
+                            <svg class="nd-icon"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true">
+
+                                <rect x="4"
+                                      y="3"
+                                      width="16"
+                                      height="18"
+                                      rx="2" />
+
+                                <path d="M8 8h8M8 12h8M8 16h4" />
+
+                            </svg>
+
+                            <select id="create-user-role"
+                                    required
+                                    disabled="@busy"
+                                    @bind="model.RoleId">
+
+                                <option value="@Guid.Empty">
+                                    @L["Users.Create.SelectRole"]
+                                </option>
+
+                                @foreach (var role in roles)
+                                {
+                                    <option value="@role.Id">
+                                        @RoleLabel(role.Name)
+                                    </option>
+                                }
+
+                            </select>
+
+                        </div>
+                    </div>
+
+                    <!-- ==========================
+                         PASSWORD
+                         ========================== -->
+
+                    <div class="nd-field">
+
+                        <label for="create-user-password">
+                            @L["Login.Password"] *
+                        </label>
+
+                        <div class="nd-input-wrap">
+
+                            <svg class="nd-icon"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true">
+
+                                <rect x="4"
+                                      y="10"
+                                      width="16"
+                                      height="11"
+                                      rx="2" />
+
+                                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+
+                            </svg>
+
+                            <input id="create-user-password"
+                                   type="password"
+                                   minlength="16"
+                                   maxlength="128"
+                                   autocomplete="new-password"
+                                   required
+                                   disabled="@busy"
+                                   @bind="model.Password"
+                                   @bind:event="oninput" />
+
+                        </div>
+                    </div>
+
+                    <!-- ==========================
+                         CONFIRM PASSWORD
+                         ========================== -->
+
+                    <div class="nd-field">
+
+                        <label for="create-user-confirm-password">
+                            @L["Users.Create.ConfirmPassword"] *
+                        </label>
+
+                        <div class="nd-input-wrap">
+
+                            <svg class="nd-icon"
+                                 viewBox="0 0 24 24"
+                                 fill="none"
+                                 stroke="currentColor"
+                                 stroke-width="1.8"
+                                 stroke-linecap="round"
+                                 stroke-linejoin="round"
+                                 aria-hidden="true">
+
+                                <rect x="4"
+                                      y="10"
+                                      width="16"
+                                      height="11"
+                                      rx="2" />
+
+                                <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+
+                                <path d="m9 16 2 2 4-4" />
+
+                            </svg>
+
+                            <input id="create-user-confirm-password"
+                                   type="password"
+                                   minlength="16"
+                                   maxlength="128"
+                                   autocomplete="new-password"
+                                   required
+                                   disabled="@busy"
+                                   @bind="confirmPassword"
+                                   @bind:event="oninput" />
+
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- ======================================
+                     PASSWORD INFORMATION
+                     ====================================== -->
+
+                <p class="nd-muted mt-3">
+                    @L["Users.Create.PasswordHint"]
+                </p>
+
+                <div class="nd-divider"></div>
+
+                <!-- ======================================
+                     ACTIONS
+                     ====================================== -->
+
+                <div class="d-flex flex-wrap gap-2">
+
+                    <button type="submit"
+                            class="nd-btn"
+                            disabled="@busy">
+
+                        @if (busy)
+                        {
+                            @L["Users.Create.Saving"]
+                        }
+                        else
+                        {
+                            @L["Users.Create.Submit"]
+                        }
+
+                    </button>
+
+                    <button type="button"
+                            class="btn btn-outline-secondary"
+                            disabled="@busy"
+                            @onclick="BackToUsers">
+
+                        @L["Users.Create.Back"]
+
+                    </button>
+
+                </div>
+
+            </form>
+        }
+
+    </section>
+}
+
+@code {
+
+    // ==================================================
+    // STATE
+    // ==================================================
+
+    private CreateLocalUserRequest model = new();
+
+    private List<CreateLocalUserRoleDto> roles = [];
+
+    private string confirmPassword = "";
+
+    private string? errorKey;
+    private string? successKey;
+    private string? createdUserName;
+
+    private bool loading = true;
+    private bool busy;
+
+    // ==================================================
+    // INITIALIZATION
+    // ==================================================
+
+    protected override void OnInitialized()
+    {
+        L.Changed += RefreshLanguage;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadRolesAsync();
+    }
+
+    // ==================================================
+    // ROLE TRANSLATIONS
+    // ==================================================
+
+    private string RoleLabel(string name)
+    {
+        var key = "Roles.Role." + name;
+        var translated = L[key];
+
+        return translated == $"[{key}]"
+            ? name
+            : translated;
+    }
+
+    // ==================================================
+    // LOAD ROLES FROM API
+    // ==================================================
+
+    private async Task LoadRolesAsync()
+    {
+        loading = true;
+        errorKey = null;
+
+        try
+        {
+            using var client = await Api.CreateAsync();
+
+            using var response = await client.GetAsync(
+                "api/security/users/create/roles");
+
+            if (response.StatusCode is
+                HttpStatusCode.Forbidden or
+                HttpStatusCode.Unauthorized)
+            {
+                errorKey = "Users.NoPermission";
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                errorKey = "Users.Create.LoadFailed";
+                return;
+            }
+
+            roles = await response.Content.ReadFromJsonAsync<
+                List<CreateLocalUserRoleDto>>() ?? [];
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to load roles for local user creation.");
+
+            errorKey = "Users.Create.LoadFailed";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    // ==================================================
+    // CREATE LOCAL USER
+    // ==================================================
+
+    private async Task CreateAsync()
+    {
+        if (busy)
+            return;
+
+        errorKey = null;
+        successKey = null;
+        createdUserName = null;
+
+        var userName = model.UserName.Trim();
+        var email = model.Email.Trim();
+
+        if (userName.Length is < 3 or > 100)
+        {
+            errorKey = "Users.Create.InvalidUserName";
+            return;
+        }
+
+        if (!new EmailAddressAttribute().IsValid(email))
+        {
+            errorKey = "Users.InvalidEmail";
+            return;
+        }
+
+        if (model.RoleId == Guid.Empty)
+        {
+            errorKey = "Users.Create.InvalidRole";
+            return;
+        }
+
+        if (model.Password.Length is < 16 or > 128)
+        {
+            errorKey = "Users.Create.InvalidPassword";
+            return;
+        }
+
+        if (!string.Equals(
+                model.Password,
+                confirmPassword,
+                StringComparison.Ordinal))
+        {
+            errorKey = "Users.Create.PasswordMismatch";
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            var request = new CreateLocalUserRequest
+            {
+                UserName = userName,
+                Email = email,
+                FirstName = model.FirstName?.Trim(),
+                LastName = model.LastName?.Trim(),
+                Password = model.Password,
+                RoleId = model.RoleId
+            };
+
+            using var client = await Api.CreateAsync();
+
+            using var response = await client.PostAsJsonAsync(
+                "api/security/users/create",
+                request);
+
+            if (response.StatusCode is
+                HttpStatusCode.Forbidden or
+                HttpStatusCode.Unauthorized)
+            {
+                errorKey = "Users.NoPermission";
+                return;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                var errorCode = "";
+
+                try
+                {
+                    var error = await response.Content
+                        .ReadFromJsonAsync<CreateUserApiError>();
+
+                    errorCode = error?.Code ?? "";
+                }
+                catch
+                {
+                    // Onbekende API-fout.
+                }
+
+                errorKey = errorCode switch
+                {
+                    "InvalidUserName" =>
+                        "Users.Create.InvalidUserName",
+
+                    "InvalidEmail" =>
+                        "Users.InvalidEmail",
+
+                    "InvalidName" =>
+                        "Users.InvalidName",
+
+                    "InvalidPassword" =>
+                        "Users.Create.InvalidPassword",
+
+                    "InvalidRole" =>
+                        "Users.Create.InvalidRole",
+
+                    "UserNameAlreadyUsed" =>
+                        "Users.Create.UserNameExists",
+
+                    "EmailAlreadyUsed" =>
+                        "Users.Create.EmailExists",
+
+                    _ => "Users.Create.Failed"
+                };
+
+                return;
+            }
+
+            var created = await response.Content
+                .ReadFromJsonAsync<CreateLocalUserResultDto>();
+
+            createdUserName = created?.UserName ?? userName;
+
+            successKey = "Users.Create.Success";
+
+            // Wachtwoorden niet in het formulier bewaren.
+            model = new CreateLocalUserRequest();
+            confirmPassword = "";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Local user creation request failed.");
+
+            errorKey = "Users.Create.Failed";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // ==================================================
+    // NAVIGATION
+    // ==================================================
+
+    private void BackToUsers()
+    {
+        Navigation.NavigateTo("/administration/users");
+    }
+
+    // ==================================================
+    // LANGUAGE CHANGES
+    // ==================================================
+
+    private void RefreshLanguage()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= RefreshLanguage;
+    }
+
+    private sealed class CreateUserApiError
+    {
+        public string Code { get; set; } = "";
+    }
+}
