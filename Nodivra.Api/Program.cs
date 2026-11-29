@@ -1,18 +1,17 @@
-using System.ComponentModel;
-using System.Text.Json;
-
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-
 using Nodivra.Api.Security;
 using Nodivra.Api.Setup;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Infrastructure.Entities;
 using Nodivra.Infrastructure.Security;
 using Nodivra.Shared;
+using System.ComponentModel;
+using System.Text.Json;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -224,6 +223,32 @@ builder.Services.Configure<AuthorizationOptions>(options =>
 // Security adit
 // ======================================================
 builder.Services.AddScoped<Nodivra.Infrastructure.Security.NodivraAuditService>();
+
+// ==============================================
+// OPTIONAL MICROSOFT 365 CONNECTION
+// ==============================================
+
+// Encrypts the stored client secret.
+// Configure persistent protected keys for production.
+builder.Services
+    .AddDataProtection()
+    .SetApplicationName("Nodivra.Api");
+
+builder.Services.AddScoped<
+    Nodivra.Api.Services.NodivraM365SettingsService>();
+
+builder.Services
+    .AddHttpClient<
+        Nodivra.Api.Services.NodivraM365DirectoryService>(
+        client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(90);
+        })
+    .ConfigurePrimaryHttpMessageHandler(() =>
+        new HttpClientHandler
+        {
+            AllowAutoRedirect = false
+        });
 
 // ======================================================
 // BUILD APPLICATION

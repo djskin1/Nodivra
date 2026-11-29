@@ -1,0 +1,742 @@
+﻿@page "/administration/m365"
+
+@using System.Net.Http.Json
+@using Microsoft.AspNetCore.Components.Authorization
+@using Nodivra.Infrastructure.Security
+@using Nodivra.Web.Localization
+@using Nodivra.Web.Security
+
+@inject NodivraApiClient Api
+@inject AuthenticationStateProvider Authentication
+@inject NodivraAccessService Access
+@inject UiText L
+@inject ILogger<M365> Logger
+
+@implements IDisposable
+
+<PageTitle>@L["App.Title"] - @L["M365.Title"]</PageTitle>
+
+<div class="nd-page-heading">
+    <div>
+        <h1 class="nd-page-title">@L["M365.Title"]</h1>
+        <p class="nd-page-subtitle">
+            @L["M365.Description"]
+        </p>
+    </div>
+</div>
+
+@if (loading)
+{
+    <section class="nd-panel mt-4" role="status">
+        @L["M365.Loading"]
+    </section>
+}
+else if (!allowed)
+{
+    <section class="nd-panel mt-4">
+        <div class="alert alert-danger">
+            @L["Users.NoPermission"]
+        </div>
+    </section>
+}
+else
+{
+    <section class="nd-panel mt-4">
+
+        <h2 class="nd-section-title">
+            @L["M365.Connection"]
+        </h2>
+
+        <div class="nd-divider"></div>
+
+        <p class="nd-muted">
+            @L["M365.Optional"]
+        </p>
+
+        <!-- ENABLE CONNECTION -->
+
+        <div class="nd-field mt-3">
+            <label class="d-flex align-items-center gap-2">
+                <input type="checkbox"
+                       checked="@enabled"
+                       disabled="@busy"
+                       @onchange="EnabledChanged" />
+
+                <strong>@L["M365.Enable"]</strong>
+            </label>
+        </div>
+
+        <!-- TENANT ID -->
+
+        <div class="nd-field mt-3">
+            <label for="m365-tenant">
+                @L["M365.TenantId"]
+            </label>
+
+            <div class="nd-input-wrap">
+                <svg class="nd-icon"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+                    <rect x="3" y="3"
+                          width="18" height="18" rx="2" />
+                    <path d="M8 8h8M8 12h8M8 16h5" />
+                </svg>
+
+                <input id="m365-tenant"
+                       type="text"
+                       autocomplete="off"
+                       maxlength="36"
+                       placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+                       disabled="@busy"
+                       @bind="tenantId"
+                       @bind:event="oninput" />
+            </div>
+        </div>
+
+        <!-- CLIENT ID -->
+
+        <div class="nd-field mt-3">
+            <label for="m365-client">
+                @L["M365.ClientId"]
+            </label>
+
+            <div class="nd-input-wrap">
+                <svg class="nd-icon"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+                    <rect x="3" y="5"
+                          width="18" height="14" rx="2" />
+                    <circle cx="9" cy="12" r="2" />
+                    <path d="M14 10h4M14 14h4" />
+                </svg>
+
+                <input id="m365-client"
+                       type="text"
+                       autocomplete="off"
+                       maxlength="36"
+                       placeholder="Application (client) ID"
+                       disabled="@busy"
+                       @bind="clientId"
+                       @bind:event="oninput" />
+            </div>
+        </div>
+
+        <!-- CLIENT SECRET -->
+
+        <div class="nd-field mt-3">
+            <label for="m365-secret">
+                @L["M365.ClientSecret"]
+            </label>
+
+            <div class="nd-input-wrap">
+                <svg class="nd-icon"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+                    <circle cx="8" cy="12" r="4" />
+                    <path d="M12 12h9M18 12v3M21 12v3" />
+                </svg>
+
+                <input id="m365-secret"
+                       type="password"
+                       autocomplete="new-password"
+                       maxlength="4096"
+                       placeholder="@L["M365.SecretPlaceholder"]"
+                       disabled="@busy"
+                       @bind="clientSecret"
+                       @bind:event="oninput" />
+            </div>
+
+            <p class="nd-muted mt-2">
+                @(hasSecret
+                    ? L["M365.SecretSaved"]
+                    : L["M365.SecretMissing"])
+            </p>
+        </div>
+
+        <!-- CURRENT STATUS -->
+
+        <p class="nd-muted mt-3">
+            @L["M365.CurrentStatus"]:
+            <strong>
+                @(savedEnabled
+                    ? L["M365.Enabled"]
+                    : L["M365.Disabled"])
+            </strong>
+        </p>
+
+        @if (lastSyncUtc is not null)
+        {
+            <p class="nd-muted">
+                @L["M365.LastSync"]:
+                @lastSyncUtc.Value.ToLocalTime()
+                .ToString("yyyy-MM-dd HH:mm")
+            </p>
+        }
+
+        <!-- MESSAGES -->
+        @if (errorKey is not null)
+        {
+            <div class="alert alert-danger mt-3"
+                 role="alert">
+                @L[errorKey]
+            </div>
+        }
+
+        @if (successKey is not null)
+        {
+            <div class="alert alert-success mt-3"
+                 role="status">
+                @L[successKey]
+            </div>
+        }
+
+        <!-- ACTIONS -->
+
+        <div class="d-flex flex-wrap gap-2 mt-4">
+
+            <button type="button"
+                    class="nd-btn"
+                    disabled="@busy"
+                    @onclick="SaveAsync">
+                @L["M365.Save"]
+            </button>
+
+            <button type="button"
+                    class="nd-btn"
+                    disabled="@(busy || !savedEnabled || HasUnsavedChanges)"
+                    @onclick="TestAsync">
+                @L["M365.Test"]
+            </button>
+
+            <button type="button"
+                    class="btn btn-outline-danger"
+                    disabled="@busy"
+                    @onclick="ShowDelete">
+                @L["M365.Delete"]
+            </button>
+
+        </div>
+
+    </section>
+
+    <!-- DELETE CONFIRMATION -->
+    @if (confirmDelete)
+    {
+        <section class="nd-panel mt-4">
+            <h2 class="nd-section-title">
+                @L["M365.Delete"]
+            </h2>
+
+            <p class="nd-muted">
+                @L["M365.DeleteWarning"]
+            </p>
+
+            <div class="d-flex gap-2 flex-wrap mt-3">
+                <button type="button"
+                        class="btn btn-danger"
+                        disabled="@busy"
+                        @onclick="DeleteAsync">
+                    @L["M365.ConfirmDelete"]
+                </button>
+
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        disabled="@busy"
+                        @onclick="CancelDelete">
+                    @L["M365.Cancel"]
+                </button>
+            </div>
+        </section>
+    }
+
+    <!-- MICROSOFT USER PREVIEW -->
+    @if (preview is not null)
+    {
+        <section class="nd-panel mt-4">
+
+            <h2 class="nd-section-title">
+                @L["M365.Preview"] (@preview.Total)
+            </h2>
+
+            <div class="nd-divider"></div>
+
+            <p class="nd-muted">
+                @L["M365.PreviewNote"]
+            </p>
+
+            <div class="nd-table-wrap">
+                <table class="nd-table">
+                    <thead>
+                        <tr>
+                            <th>@L["M365.UserName"]</th>
+                            <th>@L["M365.Email"]</th>
+                            <th>@L["M365.FirstName"]</th>
+                            <th>@L["M365.LastName"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var user in preview.Users)
+                        {
+                            <tr @key="user.ObjectId">
+                                <td>@user.UserName</td>
+                                <td>@(user.Email ?? "—")</td>
+                                <td>@(user.FirstName ?? "—")</td>
+                                <td>@(user.LastName ?? "—")</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <button type="button"
+                    class="nd-btn mt-4"
+                    disabled="@(busy || HasUnsavedChanges)"
+                    @onclick="ShowSync">
+                @L["M365.Sync"]
+            </button>
+
+        </section>
+    }
+
+    <!-- SYNC CONFIRMATION -->
+    @if (confirmSync)
+    {
+        <section class="nd-panel mt-4">
+            <h2 class="nd-section-title">
+                @L["M365.ConfirmSync"]
+            </h2>
+
+            <p class="nd-muted">
+                @L["M365.SyncWarning"]
+            </p>
+
+            <div class="d-flex gap-2 flex-wrap mt-3">
+                <button type="button"
+                        class="nd-btn"
+                        disabled="@busy"
+                        @onclick="SyncAsync">
+                    @L["M365.Sync"]
+                </button>
+
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        disabled="@busy"
+                        @onclick="CancelSync">
+                    @L["M365.Cancel"]
+                </button>
+            </div>
+        </section>
+    }
+
+    <!-- SYNC RESULTS -->
+    @if (syncResult is not null)
+    {
+        <section class="nd-panel mt-4">
+            <h2 class="nd-section-title">
+                @L["M365.SyncCompleted"]
+            </h2>
+
+            <div class="nd-details-grid">
+                <div>
+                    <strong>@L["M365.Found"]</strong>
+                    <p>@syncResult.Found</p>
+                </div>
+                <div>
+                    <strong>@L["M365.Created"]</strong>
+                    <p>@syncResult.Created</p>
+                </div>
+                <div>
+                    <strong>@L["M365.Updated"]</strong>
+                    <p>@syncResult.Updated</p>
+                </div>
+            </div>
+        </section>
+    }
+}
+
+@code {
+    private bool loading = true;
+    private bool allowed;
+    private bool busy;
+
+    private bool enabled;
+    private bool savedEnabled;
+    private bool hasSecret;
+
+    private bool confirmDelete;
+    private bool confirmSync;
+
+    private string tenantId = "";
+    private string clientId = "";
+    private string clientSecret = "";
+
+    private Guid? savedTenantId;
+    private Guid? savedClientId;
+    private DateTimeOffset? lastSyncUtc;
+
+    private string? errorKey;
+    private string? successKey;
+
+    private PreviewDto? preview;
+    private SyncDto? syncResult;
+
+    private bool HasUnsavedChanges =>
+        enabled != savedEnabled ||
+        tenantId.Trim() !=
+            (savedTenantId?.ToString("D") ?? "") ||
+        clientId.Trim() !=
+            (savedClientId?.ToString("D") ?? "") ||
+        !string.IsNullOrEmpty(clientSecret);
+
+    protected override void OnInitialized()
+    {
+        L.Changed += RefreshLanguage;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var state =
+                await Authentication.GetAuthenticationStateAsync();
+
+            var access =
+                await Access.GetAccessAsync(state.User);
+
+            allowed =
+                access.Allows("pages.admin.microsoft365.view") &&
+                access.Allows("m365.manage");
+
+            if (allowed)
+                await LoadSettingsAsync();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Loading M365 settings failed.");
+
+            errorKey = "M365.Error";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private async Task LoadSettingsAsync()
+    {
+        using var http = await Api.CreateAsync();
+
+        var response = await http.GetFromJsonAsync<SettingsDto>(
+            "api/administration/m365/settings");
+
+        if (response is null)
+            throw new InvalidOperationException(
+                "Missing M365 settings response.");
+
+        enabled = response.IsEnabled;
+        savedEnabled = response.IsEnabled;
+
+        savedTenantId = response.TenantId;
+        savedClientId = response.ClientId;
+
+        tenantId = response.TenantId?.ToString("D") ?? "";
+        clientId = response.ClientId?.ToString("D") ?? "";
+        hasSecret = response.HasSecret;
+        lastSyncUtc = response.LastSyncUtc;
+
+        // Never display a stored client secret.
+        clientSecret = "";
+    }
+
+    private void EnabledChanged(ChangeEventArgs args)
+    {
+        enabled = args.Value is true;
+        preview = null;
+        confirmSync = false;
+        successKey = null;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (!allowed || busy)
+            return;
+
+        errorKey = null;
+        successKey = null;
+
+        Guid? tenant = null;
+        Guid? client = null;
+
+        if (!string.IsNullOrWhiteSpace(tenantId))
+        {
+            if (!Guid.TryParse(tenantId, out var id) ||
+                id == Guid.Empty)
+            {
+                errorKey = "M365.InvalidGuid";
+                return;
+            }
+
+            tenant = id;
+        }
+
+        if (!string.IsNullOrWhiteSpace(clientId))
+        {
+            if (!Guid.TryParse(clientId, out var id) ||
+                id == Guid.Empty)
+            {
+                errorKey = "M365.InvalidGuid";
+                return;
+            }
+
+            client = id;
+        }
+
+        if (enabled &&
+            (tenant is null || client is null ||
+             (!hasSecret &&
+              string.IsNullOrEmpty(clientSecret))))
+        {
+            errorKey = "M365.Required";
+            return;
+        }
+
+        busy = true;
+
+        try
+        {
+            using var http = await Api.CreateAsync();
+
+            using var response = await http.PutAsJsonAsync(
+                "api/administration/m365/settings",
+                new
+                {
+                    IsEnabled = enabled,
+                    TenantId = tenant,
+                    ClientId = client,
+                    ClientSecret =
+                        string.IsNullOrEmpty(clientSecret)
+                            ? null
+                            : clientSecret
+                });
+
+            response.EnsureSuccessStatusCode();
+
+            await LoadSettingsAsync();
+
+            preview = null;
+            syncResult = null;
+            confirmSync = false;
+
+            successKey = "M365.Saved";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Saving M365 settings failed.");
+
+            errorKey = "M365.SaveFailed";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task TestAsync()
+    {
+        if (!allowed || busy || !savedEnabled ||
+            HasUnsavedChanges)
+            return;
+
+        busy = true;
+        errorKey = null;
+        successKey = null;
+        preview = null;
+        confirmSync = false;
+
+        try
+        {
+            using var http = await Api.CreateAsync();
+
+            preview = await http.GetFromJsonAsync<PreviewDto>(
+                "api/administration/m365/preview");
+
+            successKey = "M365.TestSuccess";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex,
+                "Testing M365 connection failed.");
+
+            errorKey = "M365.TestFailed";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void ShowSync()
+    {
+        if (!busy && preview is not null &&
+            !HasUnsavedChanges)
+            confirmSync = true;
+    }
+
+    private void CancelSync()
+    {
+        confirmSync = false;
+    }
+
+    private async Task SyncAsync()
+    {
+        if (!allowed || busy || !savedEnabled ||
+            !confirmSync || HasUnsavedChanges)
+            return;
+
+        busy = true;
+        errorKey = null;
+        successKey = null;
+
+        try
+        {
+            using var http = await Api.CreateAsync();
+
+            using var response = await http.PostAsync(
+                "api/administration/m365/sync",
+                null);
+
+            response.EnsureSuccessStatusCode();
+
+            syncResult = await response.Content
+                .ReadFromJsonAsync<SyncDto>();
+
+            await LoadSettingsAsync();
+
+            preview = null;
+            confirmSync = false;
+
+            successKey = "M365.SyncCompleted";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "M365 synchronization failed.");
+
+            errorKey = "M365.SyncFailed";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void ShowDelete()
+    {
+        if (!busy)
+            confirmDelete = true;
+    }
+
+    private void CancelDelete()
+    {
+        confirmDelete = false;
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!allowed || busy || !confirmDelete)
+            return;
+
+        busy = true;
+        errorKey = null;
+        successKey = null;
+
+        try
+        {
+            using var http = await Api.CreateAsync();
+
+            using var response = await http.DeleteAsync(
+                "api/administration/m365/settings");
+
+            response.EnsureSuccessStatusCode();
+
+            await LoadSettingsAsync();
+
+            preview = null;
+            syncResult = null;
+            confirmSync = false;
+            confirmDelete = false;
+
+            successKey = "M365.Deleted";
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(ex,
+                "Deleting M365 settings failed.");
+
+            errorKey = "M365.DeleteFailed";
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private void RefreshLanguage()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= RefreshLanguage;
+    }
+
+    private sealed class SettingsDto
+    {
+        public bool IsEnabled { get; set; }
+        public Guid? TenantId { get; set; }
+        public Guid? ClientId { get; set; }
+        public bool HasSecret { get; set; }
+        public DateTimeOffset? LastSyncUtc { get; set; }
+    }
+
+    private sealed class PreviewDto
+    {
+        public int Total { get; set; }
+        public PreviewUserDto[] Users { get; set; } = [];
+    }
+
+    private sealed class PreviewUserDto
+    {
+        public Guid ObjectId { get; set; }
+        public string UserName { get; set; } = "";
+        public string? Email { get; set; }
+        public string? FirstName { get; set; }
+        public string? LastName { get; set; }
+    }
+
+    private sealed class SyncDto
+    {
+        public int Found { get; set; }
+        public int Created { get; set; }
+        public int Updated { get; set; }
+        public DateTimeOffset SyncedUtc { get; set; }
+    }
+}

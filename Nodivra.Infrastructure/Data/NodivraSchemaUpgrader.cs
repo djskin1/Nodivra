@@ -326,6 +326,88 @@ public static class NodivraSchemaUpgrader
                 CREATE INDEX IX_SecurityAuditEvents_ActorUserId
                 ON dbo.SecurityAuditEvents(ActorUserId, OccurredUtc DESC);
             END;
+            """),
+
+        // ==============================================
+        // OPTIONAL MICROSOFT 365 MODULE
+        //
+        // No changes to dbo.Users or local login.
+        // ==============================================
+
+        new(
+            "20261129_005_M365Standalone",
+            """
+            IF OBJECT_ID(
+                N'dbo.NodivraM365Connections',
+                N'U'
+            ) IS NULL
+            BEGIN
+                CREATE TABLE dbo.NodivraM365Connections
+                (
+                    Id int NOT NULL
+                        CONSTRAINT PK_NodivraM365Connections
+                        PRIMARY KEY,
+
+                    IsEnabled bit NOT NULL
+                        CONSTRAINT DF_NodivraM365_IsEnabled
+                        DEFAULT (0),
+
+                    TenantId uniqueidentifier NULL,
+                    ClientId uniqueidentifier NULL,
+
+                    SecretProtected nvarchar(max) NULL,
+
+                    UpdatedUtc datetimeoffset NOT NULL,
+                    LastSyncUtc datetimeoffset NULL,
+
+                    CONSTRAINT CK_NodivraM365Connections_Id
+                        CHECK (Id = 1)
+                );
+            END;
+
+            IF NOT EXISTS
+            (
+                SELECT 1
+                FROM dbo.NodivraM365Connections
+                WHERE Id = 1
+            )
+            BEGIN
+                INSERT INTO dbo.NodivraM365Connections
+                (
+                    Id,
+                    IsEnabled,
+                    UpdatedUtc
+                )
+                VALUES
+                (
+                    1,
+                    0,
+                    SYSUTCDATETIME()
+                );
+            END;
+
+            IF OBJECT_ID(
+                N'dbo.NodivraM365DirectoryUsers',
+                N'U'
+            ) IS NULL
+            BEGIN
+                CREATE TABLE dbo.NodivraM365DirectoryUsers
+                (
+                    TenantId uniqueidentifier NOT NULL,
+                    ObjectId uniqueidentifier NOT NULL,
+
+                    UserPrincipalName nvarchar(256) NOT NULL,
+                    Email nvarchar(254) NULL,
+
+                    FirstName nvarchar(100) NULL,
+                    LastName nvarchar(100) NULL,
+
+                    LastSyncedUtc datetimeoffset NOT NULL,
+
+                    CONSTRAINT PK_NodivraM365DirectoryUsers
+                        PRIMARY KEY (TenantId, ObjectId)
+                );
+            END;
             """)
     ];
 
