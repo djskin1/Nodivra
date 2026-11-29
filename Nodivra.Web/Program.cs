@@ -173,6 +173,11 @@ builder.Services.AddScoped<Nodivra.Web.Services.NodivraAppLanguageService>();
 // ======================================================
 builder.Services.AddScoped<Nodivra.Web.Services.NodivraVersionService>();
 
+// ======================================================
+// Security adit
+// ======================================================
+builder.Services.AddScoped<Nodivra.Infrastructure.Security.NodivraAuditService>();
+
 var app = builder.Build();
 
 // ======================================================

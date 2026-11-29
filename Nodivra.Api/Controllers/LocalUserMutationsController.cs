@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.SqlClient;
+using Nodivra.Infrastructure.Security;
 using Nodivra.Infrastructure.Users;
 using Nodivra.Shared.Users;
 
@@ -15,15 +16,18 @@ public sealed class LocalUserMutationsController : ControllerBase
     private readonly NodivraUserDirectoryRepository _directory;
     private readonly NodivraUserMutationRepository _mutations;
     private readonly ILogger<LocalUserMutationsController> _logger;
+    private readonly NodivraAuditService _audit;
 
     public LocalUserMutationsController(
         NodivraUserDirectoryRepository directory,
         NodivraUserMutationRepository mutations,
-        ILogger<LocalUserMutationsController> logger)
+        ILogger<LocalUserMutationsController> logger,
+        NodivraAuditService audit)
     {
         _directory = directory;
         _mutations = mutations;
         _logger = logger;
+        _audit = audit;
     }
 
     // ==================================================
@@ -112,6 +116,15 @@ public sealed class LocalUserMutationsController : ControllerBase
                         "User {UserId} updated by {ActorId}.",
                         id,
                         currentUserId.Value);
+
+                    await _audit.WriteAsync(
+                        User,
+                        "Users.Updated",
+                        "Success",
+                        targetType: "User",
+                        targetId: id.ToString(),
+                        ipAddress: HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        cancellationToken: cancellationToken);
 
                     return NoContent();
 
@@ -225,6 +238,16 @@ public sealed class LocalUserMutationsController : ControllerBase
                         "User {UserId} deleted by {ActorId}.",
                         id,
                         currentUserId.Value);
+
+
+                    await _audit.WriteAsync(
+                        User,
+                        "Users.Updated",
+                        "Success",
+                        targetType: "User",
+                        targetId: id.ToString(),
+                        ipAddress: HttpContext.Connection.RemoteIpAddress?.ToString(),
+                        cancellationToken: cancellationToken);
 
                     return NoContent();
 

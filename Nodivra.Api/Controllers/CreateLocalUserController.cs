@@ -1,4 +1,5 @@
-﻿
+﻿using System.ComponentModel.DataAnnotations;
+using System.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -7,10 +8,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Infrastructure.Entities;
+using Nodivra.Infrastructure.Security;
 using Nodivra.Infrastructure.Users;
 using Nodivra.Shared.Users;
-using System.ComponentModel.DataAnnotations;
-using System.Data;
+
 
 namespace Nodivra.Api.Controllers;
 
@@ -22,15 +23,18 @@ public sealed class CreateLocalUserController : ControllerBase
     private readonly NodivraDbContext _database;
     private readonly NodivraUserDirectoryRepository _directory;
     private readonly ILogger<CreateLocalUserController> _logger;
+    private readonly NodivraAuditService _audit;
 
     public CreateLocalUserController(
         NodivraDbContext database,
         NodivraUserDirectoryRepository directory,
-        ILogger<CreateLocalUserController> logger)
+        ILogger<CreateLocalUserController> logger,
+        NodivraAuditService audit)
     {
         _database = database;
         _directory = directory;
         _logger = logger;
+        _audit = audit;
     }
 
     // ==================================================
@@ -278,6 +282,15 @@ public sealed class CreateLocalUserController : ControllerBase
                 throw new InvalidOperationException(
                     "Local user contact update failed.");
             }
+
+            await _audit.WriteAsync(
+                User,
+                "Users.Created",
+                "Success",
+                targetType: "User",
+                targetId: user.Id.ToString(),
+                ipAddress: HttpContext.Connection.RemoteIpAddress?.ToString(),
+                cancellationToken: cancellationToken);
 
             await transaction.CommitAsync(
                 cancellationToken);

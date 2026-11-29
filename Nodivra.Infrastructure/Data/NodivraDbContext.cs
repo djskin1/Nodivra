@@ -134,4 +134,9 @@ public sealed class NodivraDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }
+
+    // ====================================================
+    // Security
+    // ====================================================
+    public DbSet<SecurityAuditEventRecord> SecurityAuditEvents => Set<SecurityAuditEventRecord>();
 }

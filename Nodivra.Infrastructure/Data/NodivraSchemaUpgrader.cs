@@ -264,8 +264,69 @@ public static class NodivraSchemaUpgrader
                     SYSDATETIMEOFFSET()
                 );
             END;
-            """)
+            """),
 
+        // ==============================================
+        // Security view
+        // ==============================================
+
+        
+        new(
+            "20261129_002_SecurityAuditEvents",
+            """
+            IF OBJECT_ID(
+                N'dbo.SecurityAuditEvents',
+                N'U'
+            ) IS NULL
+            BEGIN
+                CREATE TABLE dbo.SecurityAuditEvents
+                (
+                    Id uniqueidentifier NOT NULL
+                        CONSTRAINT PK_SecurityAuditEvents
+                        PRIMARY KEY,
+
+                    OccurredUtc datetimeoffset NOT NULL,
+
+                    ActorUserId uniqueidentifier NULL,
+
+                    ActorName nvarchar(100) NULL,
+
+                    EventCode nvarchar(100) NOT NULL,
+
+                    Outcome nvarchar(20) NOT NULL,
+
+                    TargetType nvarchar(50) NULL,
+
+                    TargetId nvarchar(100) NULL,
+
+                    IpAddress nvarchar(64) NULL
+                );
+            END;
+
+            IF NOT EXISTS
+            (
+                SELECT 1 FROM sys.indexes
+                WHERE object_id =
+                    OBJECT_ID(N'dbo.SecurityAuditEvents')
+                  AND name = N'IX_SecurityAuditEvents_OccurredUtc'
+            )
+            BEGIN
+                CREATE INDEX IX_SecurityAuditEvents_OccurredUtc
+                ON dbo.SecurityAuditEvents(OccurredUtc DESC);
+            END;
+
+            IF NOT EXISTS
+            (
+                SELECT 1 FROM sys.indexes
+                WHERE object_id =
+                    OBJECT_ID(N'dbo.SecurityAuditEvents')
+                  AND name = N'IX_SecurityAuditEvents_ActorUserId'
+            )
+            BEGIN
+                CREATE INDEX IX_SecurityAuditEvents_ActorUserId
+                ON dbo.SecurityAuditEvents(ActorUserId, OccurredUtc DESC);
+            END;
+            """)
     ];
 
     // ==================================================

@@ -1,0 +1,404 @@
+﻿@page "/administration/security"
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Nodivra.Infrastructure.Entities
+@using Nodivra.Infrastructure.Security
+@using Nodivra.Web.Localization
+
+@attribute [Authorize]
+
+@inject NodivraAuditService Audit
+@inject AuthenticationStateProvider Authentication
+@inject NodivraAccessService Access
+@inject UiText L
+@inject ILogger<SecurityAudit> Logger
+
+@implements IDisposable
+
+<PageTitle>
+    @L["App.Title"] - @L["Audit.Title"]
+</PageTitle>
+
+<div class="nd-page-heading">
+    <div>
+        <h1 class="nd-page-title">
+            @L["Audit.Title"]
+        </h1>
+
+        <p class="nd-page-subtitle">
+            @L["Audit.Description"]
+        </p>
+    </div>
+
+    <button type="button"
+            class="nd-btn"
+            disabled="@loading"
+            @onclick="LoadAsync">
+        @L["Common.Refresh"]
+    </button>
+</div>
+
+@if (loading)
+{
+    <section class="nd-panel mt-4"
+             role="status">
+        @L["Audit.Loading"]
+    </section>
+}
+else if (!canView)
+{
+    <section class="nd-panel mt-4">
+        <div class="alert alert-danger"
+             role="alert">
+            @L["Users.NoPermission"]
+        </div>
+    </section>
+}
+else
+{
+    @if (errorKey is not null)
+    {
+        <div class="alert alert-danger mt-3"
+             role="alert">
+            @L[errorKey]
+        </div>
+    }
+
+    <!-- ==========================================
+         SECURITY SUMMARY
+         ========================================== -->
+
+    <div class="nd-users-stats mt-4">
+
+        <section class="nd-panel nd-users-stat">
+            <span>@L["Audit.ActiveUsers"]</span>
+            <strong>@summary.ActiveUsers</strong>
+        </section>
+
+        <section class="nd-panel nd-users-stat">
+            <span>@L["Audit.MfaUsers"]</span>
+            <strong>@summary.MfaEnabled</strong>
+        </section>
+
+        <section class="nd-panel nd-users-stat">
+            <span>@L["Audit.PasskeyUsers"]</span>
+            <strong>@summary.PasskeyUsers</strong>
+        </section>
+
+        <section class="nd-panel nd-users-stat">
+            <span>@L["Audit.FailedLogins"]</span>
+            <strong>@summary.FailedLogins24Hours</strong>
+        </section>
+
+    </div>
+
+    <!-- ==========================================
+         AUDIT LOG
+         ========================================== -->
+
+    <section class="nd-panel mt-4">
+
+        <h2 class="nd-section-title">
+            @L["Audit.Events"]
+        </h2>
+
+        <div class="nd-divider"></div>
+
+        <div class="nd-details-grid">
+
+            <!-- SEARCH -->
+
+            <div class="nd-field">
+                <label for="audit-search">
+                    @L["Audit.Search"]
+                </label>
+
+                <div class="nd-input-wrap">
+
+                    <svg class="nd-icon"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         aria-hidden="true">
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="m20 20-4-4" />
+                    </svg>
+
+                    <input id="audit-search"
+                           type="search"
+                           autocomplete="off"
+                           maxlength="100"
+                           placeholder="@L["Audit.SearchPlaceholder"]"
+                           @bind="search"
+                           @bind:event="oninput" />
+                </div>
+            </div>
+
+            <!-- OUTCOME -->
+
+            <div class="nd-field">
+                <label for="audit-outcome">
+                    @L["Audit.Outcome"]
+                </label>
+
+                <div class="nd-input-wrap">
+                    <svg class="nd-icon"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         aria-hidden="true">
+                        <path d="M4 7h16M7 12h10M10 17h4" />
+                    </svg>
+
+                    <select id="audit-outcome"
+                            @bind="outcome">
+                        <option value="">
+                            @L["Audit.AllOutcomes"]
+                        </option>
+                        <option value="Success">
+                            @L["Audit.Success"]
+                        </option>
+                        <option value="Failed">
+                            @L["Audit.Failed"]
+                        </option>
+                        <option value="Denied">
+                            @L["Audit.Denied"]
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- PERIOD -->
+
+            <div class="nd-field">
+                <label for="audit-period">
+                    @L["Audit.Period"]
+                </label>
+
+                <div class="nd-input-wrap">
+                    <svg class="nd-icon"
+                         viewBox="0 0 24 24"
+                         fill="none"
+                         stroke="currentColor"
+                         stroke-width="1.8"
+                         stroke-linecap="round"
+                         aria-hidden="true">
+                        <rect x="3" y="5"
+                              width="18" height="16" rx="2" />
+                        <path d="M7 3v4M17 3v4M3 10h18" />
+                    </svg>
+
+                    <select id="audit-period"
+                            @bind="days">
+                        <option value="1">
+                            @L["Audit.LastDay"]
+                        </option>
+                        <option value="7">
+                            @L["Audit.LastWeek"]
+                        </option>
+                        <option value="30">
+                            @L["Audit.LastMonth"]
+                        </option>
+                        <option value="90">
+                            @L["Audit.LastQuarter"]
+                        </option>
+                    </select>
+                </div>
+            </div>
+
+        </div>
+
+        <button type="button"
+                class="nd-btn mt-3"
+                disabled="@loading"
+                @onclick="LoadAsync">
+            @L["Audit.ApplyFilters"]
+        </button>
+
+        <div class="nd-divider mt-4"></div>
+
+        @if (events.Count == 0)
+        {
+            <p class="nd-muted">
+                @L["Audit.NoEvents"]
+            </p>
+        }
+        else
+        {
+            <div class="nd-table-wrap">
+
+                <table class="nd-table">
+                    <thead>
+                        <tr>
+                            <th>@L["Audit.Date"]</th>
+                            <th>@L["Audit.User"]</th>
+                            <th>@L["Audit.Event"]</th>
+                            <th>@L["Audit.Target"]</th>
+                            <th>@L["Audit.Outcome"]</th>
+                            <th>@L["Audit.IpAddress"]</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                        @foreach (var item in events)
+                        {
+                            <tr @key="item.Id">
+
+                                <td>
+                                    @item.OccurredUtc.ToLocalTime()
+                                    .ToString("yyyy-MM-dd HH:mm:ss")
+                                </td>
+
+                                <td>
+                                    @(item.ActorName
+                                        ?? L["Audit.System"])
+                                </td>
+
+                                <td>
+                                    @EventLabel(item.EventCode)
+                                </td>
+
+                                <td>
+                                    @TargetLabel(item)
+                                </td>
+
+                                <td>
+                                    @OutcomeLabel(item.Outcome)
+                                </td>
+
+                                <td>
+                                    @(item.IpAddress ?? "—")
+                                </td>
+
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <p class="nd-muted mt-3">
+                @L["Audit.MaxResults"]
+            </p>
+        }
+
+    </section>
+}
+
+@code {
+
+    private bool loading = true;
+    private bool canView;
+
+    private string search = "";
+    private string outcome = "";
+    private int days = 7;
+
+    private string? errorKey;
+
+    private SecurityAuditSummary summary =
+        new(0, 0, 0, 0);
+
+    private List<SecurityAuditEventRecord> events = [];
+
+    protected override void OnInitialized()
+    {
+        L.Changed += RefreshLanguage;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+        errorKey = null;
+
+        try
+        {
+            var state =
+                await Authentication.GetAuthenticationStateAsync();
+
+            var access =
+                await Access.GetAccessAsync(state.User);
+
+            canView =
+                access.Allows("pages.admin.securityaudit.view") &&
+                access.Allows("security.audit.view");
+
+            if (!canView)
+            {
+                events = [];
+                return;
+            }
+
+            summary = await Audit.GetSummaryAsync();
+
+            events = await Audit.GetEventsAsync(
+                search,
+                outcome,
+                days);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to load security audit.");
+
+            events = [];
+            errorKey = "Audit.LoadFailed";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    private string EventLabel(string code)
+    {
+        var key = "Audit.Event." + code;
+        var translated = L[key];
+
+        return translated == $"[{key}]"
+            ? code
+            : translated;
+    }
+
+    private string OutcomeLabel(string value)
+    {
+        return value switch
+        {
+            "Success" => L["Audit.Success"],
+            "Failed" => L["Audit.Failed"],
+            "Denied" => L["Audit.Denied"],
+            _ => value
+        };
+    }
+
+    private static string TargetLabel(
+        SecurityAuditEventRecord item)
+    {
+        if (string.IsNullOrWhiteSpace(item.TargetType))
+            return "—";
+
+        return string.IsNullOrWhiteSpace(item.TargetId)
+            ? item.TargetType
+            : $"{item.TargetType}: {item.TargetId}";
+    }
+
+    private void RefreshLanguage()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= RefreshLanguage;
+    }
+}

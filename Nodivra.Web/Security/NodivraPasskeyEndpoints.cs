@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Infrastructure.Entities;
 using Nodivra.Infrastructure.Users;
+using Nodivra.Infrastructure.Security;
 
 namespace Nodivra.Web.Security;
 
@@ -148,6 +149,7 @@ public static class NodivraPasskeyEndpoints
                 IAntiforgery antiforgery,
                 NodivraDbContext db,
                 NodivraProfileRepository profiles,
+                NodivraAuditService audit,
                 IFido2 fido2,
                 CancellationToken ct) =>
             {
@@ -230,6 +232,15 @@ public static class NodivraPasskeyEndpoints
                         });
 
                     await db.SaveChangesAsync(ct);
+
+                    await audit.WriteAsync(
+                        http.User,
+                        "Auth.PasskeyRegistered",
+                        "Success",
+                        targetType: "User",
+                        targetId: userId.ToString(),
+                        ipAddress: http.Connection.RemoteIpAddress?.ToString(),
+                        cancellationToken: ct);
 
                     return Results.Ok(
                         new { Success = true });
@@ -346,6 +357,7 @@ public static class NodivraPasskeyEndpoints
                 NodivraDbContext db,
                 NodivraProfileRepository profiles,
                 IFido2 fido2,
+                NodivraAuditService audit,
                 CancellationToken ct) =>
             {
                 await antiforgery.ValidateRequestAsync(http);
@@ -447,6 +459,15 @@ public static class NodivraPasskeyEndpoints
                                 DateTimeOffset.UtcNow.AddHours(8)
                         });
 
+                    await audit.WriteAsync(
+                        principal,
+                        "Auth.PasskeyLoginSuccess",
+                        "Success",
+                        targetType: "User",
+                        targetId: user.Id.ToString(),
+                        ipAddress: http.Connection.RemoteIpAddress?.ToString(),
+                        cancellationToken: ct);
+
                     return Results.Ok(
                         new { Success = true });
                 }
@@ -501,6 +522,7 @@ public static class NodivraPasskeyEndpoints
                 IAntiforgery antiforgery,
                 NodivraDbContext db,
                 NodivraProfileRepository profiles,
+                NodivraAuditService audit,
                 CancellationToken ct) =>
             {
                 await antiforgery.ValidateRequestAsync(http);
@@ -538,6 +560,15 @@ public static class NodivraPasskeyEndpoints
 
                 db.UserPasskeys.Remove(record);
                 await db.SaveChangesAsync(ct);
+
+                await audit.WriteAsync(
+                    http.User,
+                    "Auth.PasskeyRemoved",
+                    "Success",
+                    targetType: "User",
+                    targetId: userId.ToString(),
+                    ipAddress: http.Connection.RemoteIpAddress?.ToString(),
+                    cancellationToken: ct);
 
                 return Results.Ok(
                     new { Success = true });

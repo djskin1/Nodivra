@@ -221,6 +221,11 @@ builder.Services.Configure<AuthorizationOptions>(options =>
 });
 
 // ======================================================
+// Security adit
+// ======================================================
+builder.Services.AddScoped<Nodivra.Infrastructure.Security.NodivraAuditService>();
+
+// ======================================================
 // BUILD APPLICATION
 // ======================================================
 

@@ -16,13 +16,16 @@ public sealed class NodivraRolesController : ControllerBase
 {
     private readonly NodivraDbContext _database;
     private readonly IWebHostEnvironment _environment;
+    private readonly NodivraAuditService _audit;
 
     public NodivraRolesController(
         NodivraDbContext database,
-        IWebHostEnvironment environment)
+        IWebHostEnvironment environment,
+        NodivraAuditService audit)
     {
         _database = database;
         _environment = environment;
+        _audit = audit;
     }
 
     private bool IsLocalDevelopmentRequest()
@@ -191,6 +194,15 @@ public sealed class NodivraRolesController : ControllerBase
         {
             await _database.SaveChangesAsync(
                 cancellationToken);
+
+            await _audit.WriteAsync(
+                User,
+                "Roles.Created",
+                "Success",
+                targetType: "Role",
+                targetId: role.Id.ToString(),
+                ipAddress: HttpContext.Connection.RemoteIpAddress?.ToString(),
+                cancellationToken: cancellationToken);
         }
         catch (DbUpdateException)
         {
@@ -294,6 +306,17 @@ public sealed class NodivraRolesController : ControllerBase
 
         await _database.SaveChangesAsync(
             cancellationToken);
+
+
+        await _audit.WriteAsync(
+            User,
+            "Roles.PermissionsChanged",
+            "Success",
+            targetType: "Role",
+            targetId: roleId.ToString(),
+            ipAddress: HttpContext.Connection.RemoteIpAddress?.ToString(),
+            cancellationToken: cancellationToken);
+
 
         return NoContent();
     }

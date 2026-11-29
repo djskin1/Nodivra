@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Infrastructure.Entities;
 using Nodivra.Infrastructure.Users;
+using Nodivra.Infrastructure.Security;
 
 namespace Nodivra.Web.Security;
 
@@ -357,6 +358,16 @@ public sealed class NodivraMfaService
         }
 
         await db.SaveChangesAsync();
+
+        var audit = scope.ServiceProvider
+            .GetRequiredService<NodivraAuditService>();
+
+        await audit.WriteAsync(
+            principal,
+            "Auth.MfaEnabled",
+            "Success",
+            targetType: "User",
+            targetId: userId.ToString());
 
         await transaction.CommitAsync();
 
