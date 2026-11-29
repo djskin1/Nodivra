@@ -30,17 +30,19 @@ public sealed class NodivraUserRecord
 
     public bool IsActive { get; set; } = true;
 
-    // ==========================================
+    // ==============================================
     // ACCOUNT SOURCE
-    // ==========================================
+    // ==============================================
 
     [Required]
     [MaxLength(20)]
     public string Source { get; set; } = "Local";
 
-    // ==========================================
+    // ==============================================
     // MICROSOFT ENTRA ID
-    // ==========================================
+    //
+    // Optional for local accounts.
+    // ==============================================
 
     public Guid? EntraTenantId { get; set; }
 
@@ -48,7 +50,7 @@ public sealed class NodivraUserRecord
 }
 
 // ==============================================
-// USER ROLE MEMBERSHIP
+// USER ROLES
 // ==============================================
 
 [Table("UserRoles")]

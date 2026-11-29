@@ -60,8 +60,7 @@ public static class NodivraAuthEndpoints
                 var user = await database.Users
                     .FirstOrDefaultAsync(u =>
                         u.NormalizedUserName == normalized &&
-                        u.IsActive &&
-                        u.Source == "Local");
+                        u.IsActive);
 
                 if (user is null)
                 {
