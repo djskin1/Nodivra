@@ -209,7 +209,63 @@ public static class NodivraSchemaUpgrader
                 CREATE INDEX IX_UserPasskeys_UserId
                     ON dbo.UserPasskeys(UserId);
             END;
+            """),
+
+        // ==============================================
+        // Default Language
+        // ==============================================
+
+        new(
+            "20261129_001_AppDefaultLanguage",
+            """
+            IF OBJECT_ID(
+                N'dbo.NodivraAppSettings',
+                N'U'
+            ) IS NULL
+            BEGIN
+                CREATE TABLE dbo.NodivraAppSettings
+                (
+                    Id int NOT NULL
+                        CONSTRAINT PK_NodivraAppSettings
+                        PRIMARY KEY,
+
+                    DefaultLanguage nvarchar(10) NOT NULL,
+
+                    UpdatedUtc datetimeoffset NOT NULL,
+
+                    CONSTRAINT CK_NodivraAppSettings_Id
+                        CHECK (Id = 1),
+
+                    CONSTRAINT CK_NodivraAppSettings_Language
+                        CHECK (
+                            DefaultLanguage IN
+                                (N'nl-NL', N'en-US')
+                        )
+                );
+            END;
+
+            IF NOT EXISTS
+            (
+                SELECT 1
+                FROM dbo.NodivraAppSettings
+                WHERE Id = 1
+            )
+            BEGIN
+                INSERT INTO dbo.NodivraAppSettings
+                (
+                    Id,
+                    DefaultLanguage,
+                    UpdatedUtc
+                )
+                VALUES
+                (
+                    1,
+                    N'nl-NL',
+                    SYSDATETIMEOFFSET()
+                );
+            END;
             """)
+
     ];
 
     // ==================================================

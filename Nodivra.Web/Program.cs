@@ -163,6 +163,11 @@ builder.Services.AddFido2(options =>
     };
 });
 
+// ======================================================
+// Default App Language
+// ======================================================
+builder.Services.AddScoped<Nodivra.Web.Services.NodivraAppLanguageService>();
+
 var app = builder.Build();
 
 // ======================================================

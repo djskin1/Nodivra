@@ -9,6 +9,8 @@
 @inject NavigationManager Navigation
 @inject UiText L
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Hosting
+@inject Nodivra.Web.Services.NodivraAppLanguageService AppLanguage
+@inject ILogger<LoginLayout> Logger
 
 <div class="nd-shell nd-login-layout"
      data-nv-theme="@theme">
@@ -266,8 +268,31 @@
             Hosting.ContentRootPath);
     }
 
-    protected override void OnParametersSet()
+    
+    protected override async Task OnParametersSetAsync()
     {
+        // ==============================================
+        // DEFAULT APPLICATION LANGUAGE
+        // ==============================================
+
+        try
+        {
+            var defaultLanguage =
+                await AppLanguage.GetDefaultAsync();
+
+            L.SetLanguage(defaultLanguage);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(
+                ex,
+                "Unable to load login default language.");
+        }
+
+        // ==============================================
+        // EXISTING THEME AND LANGUAGE QUERY
+        // ==============================================
+
         var uri = Navigation.ToAbsoluteUri(
             Navigation.Uri);
 
@@ -292,14 +317,9 @@
                     languages,
                     requestedLanguage))
             {
-                if (!string.Equals(
-                        L.Language,
-                        requestedLanguage,
-                        StringComparison.OrdinalIgnoreCase))
-                {
-                    L.SetLanguage(requestedLanguage);
-                }
+                L.SetLanguage(requestedLanguage);
             }
         }
     }
+
 }

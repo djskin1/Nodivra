@@ -1,0 +1,433 @@
+﻿@page "/administration/language"
+
+@using Microsoft.AspNetCore.Components.Authorization
+@using Nodivra.Infrastructure.Security
+@using Nodivra.Web.Localization
+@using Nodivra.Web.Services
+
+@inject NodivraAppLanguageService LanguageService
+@inject AuthenticationStateProvider Authentication
+@inject NodivraAccessService Access
+@inject UiText L
+@inject ILogger<Language> Logger
+
+@implements IDisposable
+
+<PageTitle>
+    @L["App.Title"] - @L["Administration.Language.Title"]
+</PageTitle>
+
+<!-- ==============================================
+     PAGE HEADER
+     ============================================== -->
+
+<div class="nd-page-heading">
+
+    <div>
+        <h1 class="nd-page-title">
+            @L["Administration.Language.Title"]
+        </h1>
+
+        <p class="nd-page-subtitle">
+            @L["Administration.Language.Description"]
+        </p>
+    </div>
+
+</div>
+
+<!-- ==============================================
+     LOADING
+     ============================================== -->
+@if (loading)
+{
+    <section class="nd-panel mt-4"
+             role="status">
+
+        @L["Administration.Language.Loading"]
+
+    </section>
+}
+else if (!canView)
+{
+    <section class="nd-panel mt-4">
+
+        <div class="alert alert-danger"
+             role="alert">
+
+            @L["Users.NoPermission"]
+
+        </div>
+
+    </section>
+}
+else
+{
+    <!-- ==========================================
+         APPLICATION LANGUAGE
+         ========================================== -->
+
+    <section class="nd-panel mt-4">
+
+        <h2 class="nd-section-title">
+            @L["Administration.Language.SettingsTitle"]
+        </h2>
+
+        <div class="nd-divider"></div>
+
+        <p class="nd-muted">
+            @L["Administration.Language.SettingsDescription"]
+        </p>
+
+        <!-- CURRENT DEFAULT -->
+
+        <div class="nd-field">
+
+            <label for="nodivra-default-language">
+                @L["Administration.Language.Default"]
+            </label>
+
+            <div class="nd-input-wrap">
+
+                <svg class="nd-icon"
+                     viewBox="0 0 24 24"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+
+                    <circle cx="12" cy="12" r="9" />
+
+                    <path d="M3 12h18" />
+
+                    <path d="M12 3a15 15 0 0 1 0 18" />
+
+                    <path d="M12 3a15 15 0 0 0 0 18" />
+
+                </svg>
+
+                <select id="nodivra-default-language"
+                        value="@selectedLanguage"
+                        disabled="@(!canManage || saving)"
+                        @onchange="ChangeSelectedLanguage">
+
+                    <option value="nl-NL">
+                        🇳🇱 @L["Language.Dutch"]
+                    </option>
+
+                    <option value="en-US">
+                        🇺🇸 @L["Language.English"]
+                    </option>
+
+                </select>
+
+            </div>
+        </div>
+
+        <!-- CURRENT SAVED VALUE -->
+
+        <p class="nd-muted mt-3">
+
+            @L["Administration.Language.Current"]:
+
+            <strong>
+                @LanguageLabel(savedLanguage)
+            </strong>
+
+        </p>
+
+        <!-- SUCCESS -->
+        @if (successKey is not null)
+        {
+            <div class="alert alert-success mt-3"
+                 role="status">
+
+                @L[successKey]
+
+            </div>
+        }
+
+        <!-- ERROR -->
+        @if (errorKey is not null)
+        {
+            <div class="alert alert-danger mt-3"
+                 role="alert">
+
+                @L[errorKey]
+
+            </div>
+        }
+
+        <!-- ACTIONS -->
+        @if (canManage)
+        {
+            <div class="d-flex flex-wrap gap-2 mt-3">
+
+                <button type="button"
+                        class="nd-btn"
+                        disabled="@(saving ||
+                                    selectedLanguage == savedLanguage)"
+                        @onclick="SaveAsync">
+
+                    @if (saving)
+                    {
+                        @L["Administration.Language.Saving"]
+                    }
+                    else
+                    {
+                        @L["Administration.Language.Save"]
+                    }
+
+                </button>
+
+            </div>
+        }
+        else
+        {
+            <p class="nd-muted mt-3">
+                @L["Administration.Language.ReadOnly"]
+            </p>
+        }
+
+    </section>
+
+    <!-- ==========================================
+         EXPLANATION
+         ========================================== -->
+
+    <section class="nd-panel mt-4">
+
+        <h2 class="nd-section-title">
+            @L["Administration.Language.BehaviorTitle"]
+        </h2>
+
+        <div class="nd-divider"></div>
+
+        <p class="nd-muted">
+            @L["Administration.Language.BehaviorDescription"]
+        </p>
+
+        <div class="nd-details-grid">
+
+            <div>
+                <strong>
+                    @L["Administration.Language.DefaultUsers"]
+                </strong>
+
+                <p class="nd-muted mt-2">
+                    @L["Administration.Language.DefaultUsersDescription"]
+                </p>
+            </div>
+
+            <div>
+                <strong>
+                    @L["Administration.Language.PersonalUsers"]
+                </strong>
+
+                <p class="nd-muted mt-2">
+                    @L["Administration.Language.PersonalUsersDescription"]
+                </p>
+            </div>
+
+        </div>
+
+    </section>
+}
+
+@code {
+
+    // ==============================================
+    // STATE
+    // ==============================================
+
+    private bool loading = true;
+    private bool saving;
+
+    private bool canView;
+    private bool canManage;
+
+    private string selectedLanguage = "nl-NL";
+    private string savedLanguage = "nl-NL";
+
+    private string? successKey;
+    private string? errorKey;
+
+    // ==============================================
+    // INITIALIZATION
+    // ==============================================
+
+    protected override void OnInitialized()
+    {
+        L.Changed += RefreshLanguage;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    // ==============================================
+    // LOAD
+    // ==============================================
+
+    private async Task LoadAsync()
+    {
+        loading = true;
+
+        successKey = null;
+        errorKey = null;
+
+        try
+        {
+            var state =
+                await Authentication.GetAuthenticationStateAsync();
+
+            var access =
+                await Access.GetAccessAsync(state.User);
+
+            canView = access.Allows(
+                "pages.admin.language.view");
+
+            canManage =
+                canView &&
+                access.Allows("settings.manage");
+
+            if (!canView)
+                return;
+
+            savedLanguage =
+                await LanguageService.GetDefaultAsync();
+
+            selectedLanguage = savedLanguage;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Unable to load NODIVRA default language.");
+
+            errorKey =
+                "Administration.Language.LoadFailed";
+        }
+        finally
+        {
+            loading = false;
+        }
+    }
+
+    // ==============================================
+    // CHANGE LOCAL SELECTION
+    //
+    // Nothing is saved until Save is clicked.
+    // ==============================================
+
+    private void ChangeSelectedLanguage(
+        ChangeEventArgs args)
+    {
+        var requested = args.Value?.ToString();
+
+        if (NodivraAppLanguageService.IsSupported(
+                requested))
+        {
+            selectedLanguage = requested!;
+
+            successKey = null;
+            errorKey = null;
+        }
+    }
+
+    // ==============================================
+    // SAVE DEFAULT LANGUAGE
+    // ==============================================
+
+    private async Task SaveAsync()
+    {
+        if (saving ||
+            !canManage ||
+            !NodivraAppLanguageService.IsSupported(
+                selectedLanguage))
+        {
+            return;
+        }
+
+        saving = true;
+
+        successKey = null;
+        errorKey = null;
+
+        try
+        {
+            // Recheck permissions server-side.
+            // Never trust the visibility of the button.
+
+            var state =
+                await Authentication.GetAuthenticationStateAsync();
+
+            var access =
+                await Access.GetAccessAsync(state.User);
+
+            if (!access.Allows(
+                    "pages.admin.language.view") ||
+                !access.Allows("settings.manage"))
+            {
+                canManage = false;
+                errorKey = "Users.NoPermission";
+                return;
+            }
+
+            await LanguageService.SetDefaultAsync(
+                selectedLanguage);
+
+            savedLanguage = selectedLanguage;
+
+            successKey =
+                "Administration.Language.SaveSuccess";
+
+            // Do not change L.Language here.
+            // The administrator's personal language
+            // preference must remain untouched.
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError(
+                ex,
+                "Saving NODIVRA default language failed.");
+
+            errorKey =
+                "Administration.Language.SaveFailed";
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    // ==============================================
+    // LANGUAGE LABELS
+    // ==============================================
+
+    private string LanguageLabel(string code)
+    {
+        return code switch
+        {
+            "nl-NL" => L["Language.Dutch"],
+            "en-US" => L["Language.English"],
+            _ => code
+        };
+    }
+
+    // ==============================================
+    // LANGUAGE CHANGED
+    // ==============================================
+
+    private void RefreshLanguage()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        L.Changed -= RefreshLanguage;
+    }
+}

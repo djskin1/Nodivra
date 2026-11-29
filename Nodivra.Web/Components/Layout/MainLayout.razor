@@ -15,6 +15,7 @@
 @inject Nodivra.Web.Security.NodivraMfaService Mfa
 @inject Microsoft.AspNetCore.Hosting.IWebHostEnvironment Hosting
 @inject NodivraProfileService ProfileService
+@inject Nodivra.Web.Services.NodivraAppLanguageService AppLanguage
 @inject AuthenticationStateProvider AuthenticationStateProvider
 @inject ILogger<MainLayout> Logger
 
@@ -470,6 +471,25 @@
                 StringComparison.OrdinalIgnoreCase))
         ?.Flag ?? "🌐";
 
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var defaultLanguage =
+                await AppLanguage.GetDefaultAsync();
+
+            L.SetLanguage(defaultLanguage);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(
+                ex,
+                "Unable to load NODIVRA default language.");
+
+            // UiText retains its existing Dutch fallback.
+        }
+    }
+
     // ============================================
     // Displayname
     // ============================================
@@ -534,10 +554,6 @@
 
             darkMode = theme == "dark";
 
-            if (browserLanguage is "nl-NL" or "en-US")
-            {
-                L.SetLanguage(browserLanguage);
-            }
 
             // ==========================================
             // SIGNED-IN USER PREFERENCE

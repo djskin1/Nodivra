@@ -476,6 +476,27 @@
   "Passkeys.Error.Cancelled": "De passkeybewerking is geannuleerd.",
   "Passkeys.Error.Failed": "De passkeybewerking is mislukt.",
   "Passkeys.Error.Load": "Passkeys konden niet worden geladen.",
-  "Passkeys.Error.Https": "Passkeys vereisen een vertrouwde HTTPS-verbinding."
+  "Passkeys.Error.Https": "Passkeys vereisen een vertrouwde HTTPS-verbinding.",
+
+  "Administration.Language.Title": "Standaardtaal",
+  "Administration.Language.Description": "Stel de standaardtaal voor de volledige Nodivra-app in.",
+  "Administration.Language.SettingsTitle": "Algemene taalinstellingen",
+  "Administration.Language.SettingsDescription": "Deze taal wordt gebruikt op de loginpagina en voor gebruikers zonder persoonlijke taalvoorkeur.",
+  "Administration.Language.Default": "Standaardtaal van de app",
+  "Administration.Language.Current": "Huidige standaardtaal",
+  "Administration.Language.Loading": "Taalinstellingen laden...",
+  "Administration.Language.LoadFailed": "De taalinstellingen konden niet worden geladen.",
+  "Administration.Language.Save": "Standaardtaal opslaan",
+  "Administration.Language.Saving": "Standaardtaal wordt opgeslagen...",
+  "Administration.Language.SaveSuccess": "De standaardtaal is succesvol opgeslagen.",
+  "Administration.Language.SaveFailed": "De standaardtaal kon niet worden opgeslagen.",
+  "Administration.Language.ReadOnly": "Je hebt geen toestemming om de standaardtaal te wijzigen.",
+  "Administration.Language.BehaviorTitle": "Hoe werkt de standaardtaal?",
+  "Administration.Language.BehaviorDescription": "De standaardtaal en persoonlijke taalvoorkeuren worden afzonderlijk beheerd.",
+  "Administration.Language.DefaultUsers": "Gebruikers zonder persoonlijke voorkeur",
+  "Administration.Language.DefaultUsersDescription": "Deze gebruikers krijgen automatisch de ingestelde standaardtaal van Nodivra.",
+  "Administration.Language.PersonalUsers": "Gebruikers met een persoonlijke voorkeur",
+  "Administration.Language.PersonalUsersDescription": "Hun persoonlijke taal blijft behouden, ook wanneer de beheerder de standaardtaal wijzigt."
+
 
 }

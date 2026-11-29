@@ -476,6 +476,27 @@
   "Passkeys.Error.Cancelled": "The passkey operation was cancelled.",
   "Passkeys.Error.Failed": "The passkey operation failed.",
   "Passkeys.Error.Load": "Passkeys could not be loaded.",
-  "Passkeys.Error.Https": "Passkeys require a trusted HTTPS connection."
+  "Passkeys.Error.Https": "Passkeys require a trusted HTTPS connection.",
+
+  "Administration.Language.Title": "Default language",
+  "Administration.Language.Description": "Configure the default language for the entire Nodivra application.",
+  "Administration.Language.SettingsTitle": "General language settings",
+  "Administration.Language.SettingsDescription": "This language is used on the login page and for users without a personal language preference.",
+  "Administration.Language.Default": "Application default language",
+  "Administration.Language.Current": "Current default language",
+  "Administration.Language.Loading": "Loading language settings...",
+  "Administration.Language.LoadFailed": "The language settings could not be loaded.",
+  "Administration.Language.Save": "Save default language",
+  "Administration.Language.Saving": "Saving default language...",
+  "Administration.Language.SaveSuccess": "The default language was saved successfully.",
+  "Administration.Language.SaveFailed": "The default language could not be saved.",
+  "Administration.Language.ReadOnly": "You do not have permission to change the default language.",
+  "Administration.Language.BehaviorTitle": "How does the default language work?",
+  "Administration.Language.BehaviorDescription": "The default language and personal language preferences are managed separately.",
+  "Administration.Language.DefaultUsers": "Users without a personal preference",
+  "Administration.Language.DefaultUsersDescription": "These users automatically receive the configured Nodivra default language.",
+  "Administration.Language.PersonalUsers": "Users with a personal preference",
+  "Administration.Language.PersonalUsersDescription": "Their personal language remains unchanged when an administrator changes the default language."
+
 
 }
