@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Nodivra.Shared;
+using System.Security.Cryptography;
 
 namespace Nodivra.Agent;
 
@@ -69,16 +70,31 @@ public sealed class Worker : BackgroundService
                                     stoppingToken)).Trim();
                         }
 
+                        var enrollmentRequest = new AgentEnrollmentRequest
+                        {
+                            AgentId = identity.AgentId,
+                            ComputerName = device.ComputerName,
+                            AgentKey = identity.AgentKey,
+                            EnrollmentToken = enrollmentToken
+                        };
+
+                        if (OperatingSystem.IsWindows() &&
+                            _configuration["DOTNET_ENVIRONMENT"] == "Development" &&
+                            client.BaseAddress?.IsLoopback == true &&
+                            string.IsNullOrWhiteSpace(enrollmentToken))
+                        {
+                            enrollmentRequest.DevelopmentProof =
+                                Convert.ToBase64String(
+                                    ProtectedData.Protect(
+                                        enrollmentRequest.GetDevelopmentBinding(),
+                                        null,
+                                        DataProtectionScope.CurrentUser));
+                        }
+
                         using var enrollmentResponse =
                             await client.PostAsJsonAsync(
                                 "api/agents/enroll",
-                                new AgentEnrollmentRequest
-                                {
-                                    AgentId = identity.AgentId,
-                                    ComputerName = device.ComputerName,
-                                    AgentKey = identity.AgentKey,
-                                    EnrollmentToken = enrollmentToken
-                                },
+                                enrollmentRequest,
                                 stoppingToken);
 
                         if (!enrollmentResponse.IsSuccessStatusCode)

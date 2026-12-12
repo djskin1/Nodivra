@@ -12,6 +12,7 @@ using Nodivra.Infrastructure.Security;
 using Nodivra.Shared;
 using System.ComponentModel;
 using System.Text.Json;
+using System.Security.Cryptography;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -381,6 +382,7 @@ app.MapPost(
     .RequireAuthorization("devices.manage");
 
 
+
 // ======================================================
 // AGENT ENROLLMENT
 // ======================================================
@@ -396,16 +398,91 @@ app.MapPost(
         if (!context.Request.IsHttps)
             return Results.StatusCode(403);
 
+        // Bestaande productie- en herregistratie behouden.
         var registered = await registry.EnrollAsync(
             request,
             cancellationToken);
+
+        if (registered)
+            return Results.NoContent();
+
+        // Automatische lokale ontwikkelregistratie.
+        var remoteIp = context.Connection.RemoteIpAddress;
+
+        if (remoteIp?.IsIPv4MappedToIPv6 == true)
+            remoteIp = remoteIp.MapToIPv4();
+
+        if (!app.Environment.IsDevelopment() ||
+            !OperatingSystem.IsWindows() ||
+            remoteIp is null ||
+            !System.Net.IPAddress.IsLoopback(remoteIp) ||
+            !string.IsNullOrWhiteSpace(request.EnrollmentToken) ||
+            !string.Equals(
+                request.ComputerName,
+                Environment.MachineName,
+                StringComparison.OrdinalIgnoreCase) ||
+            request.DevelopmentProof is not
+            { Length: > 0 and <= 4096 })
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            var proof = ProtectedData.Unprotect(
+                Convert.FromBase64String(
+                    request.DevelopmentProof),
+                null,
+                DataProtectionScope.CurrentUser);
+
+            if (!CryptographicOperations.FixedTimeEquals(
+                    proof,
+                    request.GetDevelopmentBinding()))
+            {
+                app.Logger.LogWarning(
+                    "NODIVRA local Agent proof rejected.");
+
+                return Results.Unauthorized();
+            }
+        }
+        catch (Exception ex) when (
+            ex is CryptographicException or FormatException)
+        {
+            app.Logger.LogWarning(
+                "NODIVRA local Agent proof invalid: {ErrorType}",
+                ex.GetType().Name);
+
+            return Results.Unauthorized();
+        }
+
+        var token = await registry.IssueEnrollmentTokenAsync(
+            request.ComputerName,
+            cancellationToken);
+
+        if (token is null)
+        {
+            return Results.Conflict(
+                "Agent already registered or disabled.");
+        }
+
+        request.EnrollmentToken = token;
+
+        registered = await registry.EnrollAsync(
+            request,
+            cancellationToken);
+
+        if (registered)
+        {
+            app.Logger.LogInformation(
+                "NODIVRA local Agent registered: {Computer}",
+                request.ComputerName);
+        }
 
         return registered
             ? Results.NoContent()
             : Results.Unauthorized();
     })
     .AllowAnonymous();
-
 
 // ======================================================
 // DEVICE STORAGE
