@@ -341,6 +341,46 @@ app.UseAuthorization();
 
 app.MapControllers();
 
+
+// ======================================================
+// AGENT INSTALLER PROVISIONING
+// ======================================================
+
+app.MapPost(
+    "/api/agents/enrollment-token",
+    async Task<IResult> (
+        AgentEnrollmentIssueRequest request,
+        NodivraAgentRegistry registry,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+    {
+        if (!context.Request.IsHttps)
+            return Results.StatusCode(403);
+
+        var name = NodivraAgentRegistry.NormalizeName(
+            request.ComputerName);
+
+        if (name is null)
+            return Results.BadRequest("Invalid computer name.");
+
+        var token = await registry.IssueEnrollmentTokenAsync(
+            name,
+            cancellationToken);
+
+        if (token is null)
+        {
+            return Results.Conflict(
+                "Agent already registered or disabled.");
+        }
+
+        context.Response.Headers.CacheControl = "no-store";
+
+        return Results.Ok(
+            new AgentEnrollmentGrant(name, token));
+    })
+    .RequireAuthorization("devices.manage");
+
+
 // ======================================================
 // AGENT ENROLLMENT
 // ======================================================

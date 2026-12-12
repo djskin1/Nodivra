@@ -76,6 +76,96 @@ public sealed class NodivraAgentRegistry
         }
     }
 
+
+    public async Task<string?> IssueEnrollmentTokenAsync(
+        string computerName,
+        CancellationToken cancellationToken)
+    {
+        var name = NormalizeName(computerName)
+            ?? throw new ArgumentException(
+                "Invalid computer name.");
+
+        var token = RandomNumberGenerator.GetBytes(32);
+
+        try
+        {
+            var hash = SHA256.HashData(token);
+
+            await using var connection = CreateConnection();
+
+            await connection.OpenAsync(cancellationToken);
+
+            await using var transaction =
+                (SqlTransaction)await connection.BeginTransactionAsync(
+                    IsolationLevel.Serializable,
+                    cancellationToken);
+
+            await using var command = new SqlCommand(
+                """
+            SET NOCOUNT ON;
+
+            IF NOT EXISTS
+            (
+                SELECT 1
+                FROM dbo.NodivraAgents
+                    WITH (UPDLOCK, HOLDLOCK)
+                WHERE ComputerName = @name
+            )
+            BEGIN
+                INSERT INTO dbo.NodivraAgents
+                (
+                    ComputerName,
+                    EnrollmentHash,
+                    EnrollmentExpiresUtc
+                )
+                VALUES
+                (
+                    @name,
+                    @hash,
+                    DATEADD(MINUTE, 30, SYSUTCDATETIME())
+                );
+
+                SELECT 1;
+            END
+            ELSE
+            BEGIN
+                UPDATE dbo.NodivraAgents
+                SET EnrollmentHash = @hash,
+                    EnrollmentExpiresUtc =
+                        DATEADD(MINUTE, 30, SYSUTCDATETIME())
+                WHERE ComputerName = @name
+                  AND AgentId IS NULL
+                  AND IsActive = 1;
+
+                SELECT @@ROWCOUNT;
+            END;
+            """,
+                connection,
+                transaction);
+
+            command.Parameters.Add(
+                "@name", SqlDbType.NVarChar, 63).Value = name;
+
+            command.Parameters.Add(
+                "@hash", SqlDbType.Binary, 32).Value = hash;
+
+            var result = Convert.ToInt32(
+                await command.ExecuteScalarAsync(
+                    cancellationToken));
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return result == 1
+                ? Convert.ToHexString(token)
+                : null;
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(token);
+        }
+    }
+
+
     public async Task<bool> EnrollAsync(
         AgentEnrollmentRequest request,
         CancellationToken cancellationToken)
