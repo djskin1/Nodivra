@@ -26,7 +26,6 @@ public sealed class Worker : BackgroundService
         _logger.LogInformation(
             "NODIVRA Agent wordt gestart...");
 
-        // Bestaande inventarisatie behouden.
         var device = WindowsInventoryReader.Read(_logger);
 
         await WindowsExtendedInventoryReader.EnrichAsync(
@@ -34,60 +33,91 @@ public sealed class Worker : BackgroundService
             _logger,
             stoppingToken);
 
+        var identity =
+            NodivraAgentIdentity.LoadOrCreate(_configuration);
+
         _logger.LogInformation(
-            "Computer: {Computer} | Windows: {OS} | " +
-            "Release: {Release} | Agent: {Version}",
+            "NODIVRA Agent | Computer: {Computer} | Agent ID: {AgentId}",
             device.ComputerName,
-            device.OperatingSystem,
-            device.WindowsRelease,
-            device.AgentVersion);
+            identity.AgentId);
+
+        var enrollmentFile = Path.Combine(
+            NodivraAgentIdentity.GetDirectory(_configuration),
+            "enrollment.token");
 
         using var client =
             _clients.CreateClient("NodivraApi");
 
-        var missingKeyReported = false;
+        var enrolled = false;
 
         try
         {
             while (!stoppingToken.IsCancellationRequested)
             {
-                var key = _configuration["Agent:ApiKey"];
-
-                // Geen geldige sleutel?
-                // Agent blijft draaien maar verzendt
-                // geen onbeveiligde heartbeat.
-                if (!ValidKey(key))
-                {
-                    if (!missingKeyReported)
-                    {
-                        _logger.LogWarning(
-                            "Agent API-sleutel ontbreekt of is ongeldig. " +
-                            "Heartbeats zijn tijdelijk gepauzeerd.");
-
-                        missingKeyReported = true;
-                    }
-
-                    await Task.Delay(
-                        TimeSpan.FromSeconds(30),
-                        stoppingToken);
-
-                    continue;
-                }
-
-                missingKeyReported = false;
-
-                device.TimestampUtc = DateTimeOffset.UtcNow;
-
                 try
                 {
+                    if (!enrolled)
+                    {
+                        var enrollmentToken =
+                            _configuration["Agent:EnrollmentToken"];
+
+                        if (File.Exists(enrollmentFile))
+                        {
+                            enrollmentToken =
+                                (await File.ReadAllTextAsync(
+                                    enrollmentFile,
+                                    stoppingToken)).Trim();
+                        }
+
+                        using var enrollmentResponse =
+                            await client.PostAsJsonAsync(
+                                "api/agents/enroll",
+                                new AgentEnrollmentRequest
+                                {
+                                    AgentId = identity.AgentId,
+                                    ComputerName = device.ComputerName,
+                                    AgentKey = identity.AgentKey,
+                                    EnrollmentToken = enrollmentToken
+                                },
+                                stoppingToken);
+
+                        if (!enrollmentResponse.IsSuccessStatusCode)
+                        {
+                            _logger.LogWarning(
+                                "NODIVRA registratie geweigerd: HTTP {Status}",
+                                (int)enrollmentResponse.StatusCode);
+
+                            await Task.Delay(
+                                TimeSpan.FromSeconds(
+                                    Random.Shared.Next(30, 46)),
+                                stoppingToken);
+
+                            continue;
+                        }
+
+                        enrolled = true;
+
+                        if (File.Exists(enrollmentFile))
+                            File.Delete(enrollmentFile);
+
+                        _logger.LogInformation(
+                            "NODIVRA Agent registratie succesvol.");
+                    }
+
+                    device.TimestampUtc = DateTimeOffset.UtcNow;
+
                     using var request =
                         new HttpRequestMessage(
                             HttpMethod.Post,
                             "api/agents/heartbeat");
 
                     request.Headers.Add(
+                        "X-Nodivra-Agent-Id",
+                        identity.AgentId.ToString());
+
+                    request.Headers.Add(
                         "X-Nodivra-Agent-Token",
-                        key);
+                        identity.AgentKey);
 
                     request.Content = JsonContent.Create(device);
 
@@ -103,13 +133,13 @@ public sealed class Worker : BackgroundService
                             device.ComputerName,
                             device.TimestampUtc);
                     }
-                    else if (
-                        response.StatusCode ==
-                        HttpStatusCode.Unauthorized)
+                    else if (response.StatusCode ==
+                             HttpStatusCode.Unauthorized)
                     {
+                        enrolled = false;
+
                         _logger.LogWarning(
-                            "Agent geweigerd (401): " +
-                            "controleer de API-sleutel.");
+                            "NODIVRA Agent authenticatie geweigerd.");
                     }
                     else
                     {
@@ -122,18 +152,19 @@ public sealed class Worker : BackgroundService
                 {
                     _logger.LogWarning(
                         ex,
-                        "API niet bereikbaar; agent probeert opnieuw.");
+                        "NODIVRA API niet bereikbaar.");
                 }
                 catch (TaskCanceledException ex)
                     when (!stoppingToken.IsCancellationRequested)
                 {
                     _logger.LogWarning(
                         ex,
-                        "API-timeout; agent probeert opnieuw.");
+                        "NODIVRA API timeout.");
                 }
 
                 await Task.Delay(
-                    TimeSpan.FromSeconds(30),
+                    TimeSpan.FromSeconds(
+                        Random.Shared.Next(30, 46)),
                     stoppingToken);
             }
         }
@@ -142,24 +173,6 @@ public sealed class Worker : BackgroundService
         {
             _logger.LogInformation(
                 "NODIVRA Agent wordt gestopt.");
-        }
-    }
-
-    private static bool ValidKey(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value) ||
-            value.Length > 128)
-        {
-            return false;
-        }
-
-        try
-        {
-            return Convert.FromBase64String(value).Length == 32;
-        }
-        catch (FormatException)
-        {
-            return false;
         }
     }
 }

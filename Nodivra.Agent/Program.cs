@@ -22,7 +22,11 @@ builder.Services.AddHttpClient("NodivraApi", client =>
 
     client.BaseAddress = uri;
     client.Timeout = TimeSpan.FromSeconds(10);
-});
+}).ConfigurePrimaryHttpMessageHandler(() =>
+    new HttpClientHandler
+    {
+        AllowAutoRedirect = false
+    });
 
 // ==============================================
 // AUTOMATIC AGENT STARTUP

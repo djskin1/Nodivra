@@ -67,6 +67,7 @@ builder.Services.AddSingleton<SetupBootstrapGuard>();
 builder.Services.AddScoped<SetupDatabaseService>();
 
 builder.Services.AddScoped<NodivraPermissionChecker>();
+builder.Services.AddScoped<NodivraAgentRegistry>();
 
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
@@ -120,6 +121,19 @@ builder.Services
         // Verify that JWT owner is still active.
         options.Events = new JwtBearerEvents
         {
+            OnAuthenticationFailed = context =>
+            {
+                var logger = context.HttpContext.RequestServices
+                    .GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("Nodivra.JWT");
+
+                logger.LogError(
+                    "NODIVRA JWT | Authentication failed: {ErrorType}",
+                    context.Exception.GetType().Name);
+
+                return Task.CompletedTask;
+            },
+
             OnTokenValidated = async context =>
             {
                 var subject = context.Principal?
@@ -151,8 +165,18 @@ builder.Services
 
                 if (!active || !hasRole)
                 {
-                    context.Fail(
-                        "User account is not active.");
+                    var logger = context.HttpContext.RequestServices
+                        .GetRequiredService<ILoggerFactory>()
+                        .CreateLogger("Nodivra.JWT");
+
+                    logger.LogWarning(
+                        "NODIVRA JWT | User rejected: {UserId} | " +
+                        "Active: {Active} | HasRole: {HasRole}",
+                        userId,
+                        active,
+                        hasRole);
+
+                    context.Fail("User account is not active.");
                 }
             }
         };
@@ -318,6 +342,32 @@ app.UseAuthorization();
 app.MapControllers();
 
 // ======================================================
+// AGENT ENROLLMENT
+// ======================================================
+
+app.MapPost(
+    "/api/agents/enroll",
+    async Task<IResult> (
+        AgentEnrollmentRequest request,
+        NodivraAgentRegistry registry,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+    {
+        if (!context.Request.IsHttps)
+            return Results.StatusCode(403);
+
+        var registered = await registry.EnrollAsync(
+            request,
+            cancellationToken);
+
+        return registered
+            ? Results.NoContent()
+            : Results.Unauthorized();
+    })
+    .AllowAnonymous();
+
+
+// ======================================================
 // DEVICE STORAGE
 // ======================================================
 
@@ -348,7 +398,17 @@ app.MapPost(
         }
 
         var computerName =
-            device.ComputerName.Trim();
+    context.User.FindFirst(
+        "nodivra.agent.computer")?.Value;
+
+        if (computerName is null ||
+            !string.Equals(
+                computerName,
+                NodivraAgentRegistry.NormalizeName(device.ComputerName),
+                StringComparison.Ordinal))
+        {
+            return Results.StatusCode(403);
+        }
 
         device.ComputerName = computerName;
 

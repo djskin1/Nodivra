@@ -1,7 +1,6 @@
-﻿using System.Security.Claims;
-using System.Security.Cryptography;
+﻿
+using System.Security.Claims;
 using System.Text.Encodings.Web;
-
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 
@@ -12,123 +11,75 @@ public sealed class NodivraAgentAuthenticationHandler
 {
     public const string SchemeName = "NodivraAgent";
 
-    private readonly IConfiguration _configuration;
+    private readonly NodivraAgentRegistry _registry;
 
     public NodivraAgentAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger,
         UrlEncoder encoder,
-        IConfiguration configuration)
+        NodivraAgentRegistry registry)
         : base(options, logger, encoder)
     {
-        _configuration = configuration;
+        _registry = registry;
     }
 
-    protected override Task<AuthenticateResult>
+    protected override async Task<AuthenticateResult>
         HandleAuthenticateAsync()
     {
-        // De server moet een geldige API-sleutel hebben.
-        var secret = _configuration["Security:AgentApiKey"];
-
-        if (!TryKeyBytes(secret, out var expected))
+        if (!Request.IsHttps)
         {
-            return Task.FromResult(
-                AuthenticateResult.Fail(
-                    "Agent API key not configured."));
+            return AuthenticateResult.Fail(
+                "HTTPS is required.");
         }
 
-        // De agent moet dezelfde sleutel meesturen.
         if (!Request.Headers.TryGetValue(
-            "X-Nodivra-Agent-Token",
-            out var header))
+                "X-Nodivra-Agent-Id", out var idHeader) ||
+            idHeader.Count != 1 ||
+            !Guid.TryParse(idHeader.ToString(), out var agentId))
         {
-            CryptographicOperations.ZeroMemory(expected);
-
-            return Task.FromResult(
-                AuthenticateResult.NoResult());
+            return AuthenticateResult.Fail(
+                "Invalid agent identity.");
         }
 
-        if (header.Count != 1 ||
-            !TryKeyBytes(header.ToString(), out var supplied))
+        if (!Request.Headers.TryGetValue(
+                "X-Nodivra-Agent-Token", out var tokenHeader) ||
+            tokenHeader.Count != 1)
         {
-            CryptographicOperations.ZeroMemory(expected);
-
-            return Task.FromResult(
-                AuthenticateResult.Fail(
-                    "Invalid agent API key."));
+            return AuthenticateResult.Fail(
+                "Agent authentication token missing.");
         }
 
-        bool valid;
+        var computerName =
+            await _registry.AuthenticateAsync(
+                agentId,
+                tokenHeader.ToString(),
+                Context.RequestAborted);
 
-        try
+        if (computerName is null)
         {
-            // Vergelijk zonder tijdsafhankelijke
-            // vergelijking van sleutelbytes.
-            valid = CryptographicOperations.FixedTimeEquals(
-                expected,
-                supplied);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(expected);
-            CryptographicOperations.ZeroMemory(supplied);
-        }
+            Logger.LogWarning(
+                "NODIVRA authentication rejected for Agent {AgentId}",
+                agentId);
 
-        if (!valid)
-        {
-            return Task.FromResult(
-                AuthenticateResult.Fail(
-                    "Invalid agent API key."));
+            return AuthenticateResult.Fail(
+                "Invalid or disabled agent.");
         }
 
-        // Agent-authenticatie is gescheiden
-        // van gebruikersauthenticatie.
         var identity = new ClaimsIdentity(
             [
                 new Claim(
                     ClaimTypes.NameIdentifier,
-                    "Nodivra.AgentFleet")
+                    agentId.ToString()),
+
+                new Claim(
+                    "nodivra.agent.computer",
+                    computerName)
             ],
             SchemeName);
 
-        var principal = new ClaimsPrincipal(identity);
-
-        var ticket = new AuthenticationTicket(
-            principal,
-            SchemeName);
-
-        return Task.FromResult(
-            AuthenticateResult.Success(ticket));
-    }
-
-    private static bool TryKeyBytes(
-        string? value,
-        out byte[] bytes)
-    {
-        bytes = [];
-
-        if (string.IsNullOrWhiteSpace(value) ||
-            value.Length > 128)
-        {
-            return false;
-        }
-
-        try
-        {
-            var candidate = Convert.FromBase64String(value);
-
-            if (candidate.Length != 32)
-            {
-                CryptographicOperations.ZeroMemory(candidate);
-                return false;
-            }
-
-            bytes = candidate;
-            return true;
-        }
-        catch (FormatException)
-        {
-            return false;
-        }
+        return AuthenticateResult.Success(
+            new AuthenticationTicket(
+                new ClaimsPrincipal(identity),
+                SchemeName));
     }
 }

@@ -408,6 +408,37 @@ public static class NodivraSchemaUpgrader
                         PRIMARY KEY (TenantId, ObjectId)
                 );
             END;
+            """),
+
+         // ==============================================
+        // AGENT ENROLLMENT AND AUTHENTICATION
+        // ==============================================
+
+        new(
+            "20261212_001_AgentEnrollment",
+            """
+            IF OBJECT_ID(N'dbo.NodivraAgents', N'U') IS NULL
+            BEGIN
+                CREATE TABLE dbo.NodivraAgents
+                (
+                    ComputerName nvarchar(63)
+                        COLLATE Latin1_General_100_BIN2
+                        NOT NULL PRIMARY KEY,
+
+                    AgentId uniqueidentifier NULL,
+                    KeyHash binary(64) NULL,
+
+                    EnrollmentHash binary(32) NULL,
+                    EnrollmentExpiresUtc datetime2(0) NULL,
+
+                    IsActive bit NOT NULL DEFAULT (1),
+                    RegisteredUtc datetime2(0) NULL
+                );
+
+                CREATE UNIQUE INDEX IX_NodivraAgents_AgentId
+                    ON dbo.NodivraAgents (AgentId)
+                    WHERE AgentId IS NOT NULL;
+            END;
             """)
     ];
 
