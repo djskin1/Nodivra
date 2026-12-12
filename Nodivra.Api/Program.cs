@@ -19,15 +19,6 @@ var builder = WebApplication.CreateBuilder(args);
 // DATABASE CONFIGURATION
 // ======================================================
 
-if (builder.Environment.IsDevelopment() &&
-    Environment.MachineName.Equals(
-        "DJSKIN-PC",
-        StringComparison.OrdinalIgnoreCase))
-{
-    builder.Configuration["ConnectionStrings:NodivraDatabase"] =
-        @"Server=DJSKIN-PC\SQLEXPRESS;Database=Nodivra;Integrated Security=True;TrustServerCertificate=True;";
-}
-
 var connectionString =
     builder.Configuration.GetConnectionString(
         "NodivraDatabase");
@@ -276,62 +267,29 @@ if (app.Environment.IsDevelopment() &&
     }
 }
 
+
 // ======================================================
-// EXISTING DATABASE SCHEMA UPGRADES
+// DATABASE INITIALIZATION
 // ======================================================
 
-if (!string.IsNullOrWhiteSpace(connectionString))
+var initializeDatabase =
+    app.Configuration.GetValue<bool>(
+        "NodivraSetup:InitializeDatabase");
+
+if (app.Environment.IsDevelopment() || initializeDatabase)
 {
-    try
-    {
-        await using var schemaConnection =
-            new Microsoft.Data.SqlClient.SqlConnection(
-                connectionString);
-
-        await schemaConnection.OpenAsync();
-
-        await using var checkUsers =
-            new Microsoft.Data.SqlClient.SqlCommand(
-                """
-                SELECT CASE
-                    WHEN OBJECT_ID(N'dbo.Users', N'U')
-                        IS NOT NULL
-                    THEN 1 ELSE 0
-                END;
-                """,
-                schemaConnection);
-
-        var usersTableExists =
-            Convert.ToInt32(
-                await checkUsers.ExecuteScalarAsync()) == 1;
-
-        if (usersTableExists)
-        {
-            await NodivraSchemaUpgrader.ApplyAsync(
-                schemaConnection);
-
-            await NodivraProfileSchemaUpgrader.ApplyAsync(
-                schemaConnection);
-
-            app.Logger.LogInformation(
-                "NODIVRA database schema upgrades completed.");
-        }
-        else
-        {
-            app.Logger.LogInformation(
-                "NODIVRA database schema upgrade skipped: " +
-                "dbo.Users does not exist yet.");
-        }
-    }
-    catch (Exception ex)
-    {
-        app.Logger.LogCritical(
-            ex,
-            "NODIVRA schema upgrade failed; startup stopped.");
-
-        throw;
-    }
+    await NodivraDatabaseInitializer.InitializeAsync(
+        connectionString
+            ?? throw new InvalidOperationException(
+                "Database configuration is missing."),
+        app.Logger);
 }
+
+if (initializeDatabase)
+{
+    return;
+}
+
 
 // ======================================================
 // DEVELOPMENT OPENAPI / DATABASE SETUP
@@ -659,48 +617,6 @@ DeviceHeartbeat RestoreDevice(DeviceRecord record)
         record.AgentVersion;
 
     return device;
-}
-
-// ======================================================
-// EXISTING ROLES AND PERMISSIONS SEEDER
-// ======================================================
-
-if (app.Environment.IsDevelopment() &&
-    !string.IsNullOrWhiteSpace(connectionString))
-{
-    try
-    {
-        await using var scope =
-            app.Services.CreateAsyncScope();
-
-        var database = scope.ServiceProvider
-            .GetRequiredService<NodivraDbContext>();
-
-        var pendingMigrations =
-            await database.Database
-                .GetPendingMigrationsAsync();
-
-        if (pendingMigrations.Any())
-        {
-            app.Logger.LogWarning(
-                "NODIVRA security initialization skipped: " +
-                "database migrations are pending.");
-        }
-        else
-        {
-            await NodivraSecuritySeeder.SeedAsync(
-                database);
-
-            app.Logger.LogInformation(
-                "NODIVRA roles and permissions initialized.");
-        }
-    }
-    catch (Exception ex)
-    {
-        app.Logger.LogError(
-            ex,
-            "NODIVRA security initialization failed.");
-    }
 }
 
 // ======================================================

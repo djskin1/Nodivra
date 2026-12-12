@@ -52,17 +52,6 @@ var nodivraConnection =
     builder.Configuration.GetConnectionString(
         "NodivraDatabase");
 
-if (string.IsNullOrWhiteSpace(nodivraConnection) &&
-    builder.Environment.IsDevelopment())
-{
-    nodivraConnection =
-        Environment.MachineName.Equals(
-            "DJSKIN-PC",
-            StringComparison.OrdinalIgnoreCase)
-        ? @"Server=DJSKIN-PC\SQLEXPRESS;Database=Nodivra;Integrated Security=True;TrustServerCertificate=True;"
-        : @"Server=(localdb)\MSSQLLocalDB;Database=Nodivra;Integrated Security=True;TrustServerCertificate=True;";
-}
-
 if (string.IsNullOrWhiteSpace(nodivraConnection))
 {
     throw new InvalidOperationException(
@@ -290,6 +279,11 @@ app.MapRazorComponents<App>()
 
 app.MapNodivraAuth();
 app.MapNodivraPasskeys();
+
+if(app.Environment.IsDevelopment())
+{
+    await NodivraDatabaseInitializer.InitializeAsync(nodivraConnection, app.Logger);
+}
 
 try
 {
