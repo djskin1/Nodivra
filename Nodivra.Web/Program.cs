@@ -11,6 +11,19 @@ using Nodivra.Web.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Nodivra JWT Signing Key
+
+var jwtKeyBytes = NodivraJwtKeyStore.Load(builder.Configuration, builder.Environment.IsDevelopment());
+
+try
+{
+    builder.Configuration["Security:ApiJwtSigningKey"] = Convert.ToBase64String(jwtKeyBytes);
+}
+finally
+{
+    System.Security.Cryptography.CryptographicOperations.ZeroMemory(jwtKeyBytes);
+}
+
 // Language
 builder.Services.AddSingleton<UiCatalog>();
 builder.Services.AddScoped<UiText>();

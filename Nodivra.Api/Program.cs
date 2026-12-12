@@ -93,23 +93,8 @@ builder.Services.AddScoped<
 // USER AUTHENTICATION - JWT
 // ======================================================
 
-var configuredJwtKey =
-    builder.Configuration["Security:ApiJwtSigningKey"];
-
-if (string.IsNullOrWhiteSpace(configuredJwtKey))
-{
-    throw new InvalidOperationException(
-        "NODIVRA API signing key is missing.");
-}
-
 var jwtKeyBytes =
-    Convert.FromBase64String(configuredJwtKey);
-
-if (jwtKeyBytes.Length < 32)
-{
-    throw new InvalidOperationException(
-        "NODIVRA API signing key is too short.");
-}
+    NodivraJwtKeyStore.Load(builder.Configuration, builder.Environment.IsDevelopment());
 
 // ======================================================
 // AUTHENTICATION
@@ -131,6 +116,7 @@ builder.Services
                 ValidAudience = "Nodivra.Api",
 
                 ValidateIssuerSigningKey = true,
+                ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha512 },
                 IssuerSigningKey =
                     new SymmetricSecurityKey(jwtKeyBytes),
 

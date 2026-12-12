@@ -318,6 +318,8 @@ public static class NodivraAuthEndpoints
                 UserId = user.Id,
                 RoleId = administratorRole.Id
             });
+
+        await database.SaveChangesAsync();
     }
 }
 

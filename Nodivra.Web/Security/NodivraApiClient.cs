@@ -50,7 +50,7 @@ public sealed class NodivraApiClient
         var keyBytes =
             Convert.FromBase64String(configuredKey);
 
-        if (keyBytes.Length < 32)
+        if (keyBytes.Length < 64)
             throw new InvalidOperationException(
                 "API signing key is too short.");
 
@@ -60,7 +60,7 @@ public sealed class NodivraApiClient
         var credentials =
             new SigningCredentials(
                 signingKey,
-                SecurityAlgorithms.HmacSha256);
+                SecurityAlgorithms.HmacSha512);
 
         var now = DateTime.UtcNow;
 
