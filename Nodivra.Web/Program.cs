@@ -9,8 +9,30 @@ using Nodivra.Infrastructure.Security;
 using Nodivra.Web.Components;
 using Nodivra.Web.Localization;
 using Nodivra.Web.Security;
+using Nodivra.Shared;
 
 var builder = WebApplication.CreateBuilder(args);
+
+
+// ======================================================
+// NODIVRA TLS SECURITY POLICY
+// ======================================================
+
+var requireTls13 =
+    builder.Configuration.GetValue<bool>(
+        NodivraTlsPolicy.RequireTls13ConfigurationKey,
+        NodivraTlsPolicy.DefaultRequireTls13);
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ConfigureHttpsDefaults(https =>
+    {
+        https.SslProtocols =
+            NodivraTlsPolicy.GetProtocols(
+                requireTls13);
+    });
+});
+
 
 // ======================================================
 // NODIVRA JWT SIGNING KEY
@@ -61,15 +83,36 @@ builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 builder.Services.AddScoped<Nodivra.Web.Services.NodivraUsersService>();
 
-// Api input
-builder.Services.AddHttpClient("NodivraApi", client =>
-{
-    var apiURL = builder.Configuration["Api:BaseUrl"]
-        ?? throw new InvalidOperationException("Api:BaseUrl Ontbreekt.");
+// ======================================================
+// SECURE NODIVRA API CONNECTION
+// ======================================================
 
-    client.BaseAddress = new Uri(apiURL);
-    client.Timeout = TimeSpan.FromSeconds(10);
-});
+builder.Services.AddHttpClient(
+    "NodivraApi",
+    client =>
+    {
+        client.BaseAddress =
+            NodivraTlsPolicy.RequireHttpsUri(
+                builder.Configuration["Api:BaseUrl"]);
+
+        client.Timeout =
+            TimeSpan.FromSeconds(10);
+    })
+
+    .ConfigurePrimaryHttpMessageHandler(
+        services =>
+        {
+            var logger = services
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("Nodivra.Tls");
+
+            return NodivraTlsPolicy.CreateApiHandler(
+                requireTls13,
+                message => logger.LogInformation(
+                    "{TlsMessage}",
+                    message));
+        });
+
 
 
 // ======================================================
@@ -209,6 +252,26 @@ builder.Services.AddScoped<Nodivra.Web.Services.NodivraVersionService>();
 builder.Services.AddScoped<Nodivra.Infrastructure.Security.NodivraAuditService>();
 
 var app = builder.Build();
+
+
+// ======================================================
+// TLS SECURITY STATUS
+// ======================================================
+
+app.Logger.LogInformation(
+    "NODIVRA TLS | Component: Nodivra.Web");
+
+app.Logger.LogInformation(
+    "NODIVRA TLS | Allowed protocols: {Protocols}",
+    NodivraTlsPolicy.GetProtocols(requireTls13));
+
+app.Logger.LogInformation(
+    "NODIVRA TLS | Preferred key exchange: {Group}",
+    NodivraTlsPolicy.PreferredKeyExchangeGroup);
+
+app.Logger.LogInformation(
+    "NODIVRA TLS | Key exchange provider: Operating system");
+
 
 // ======================================================
 // POST-QUANTUM CAPABILITY CHECK

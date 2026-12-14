@@ -1,5 +1,6 @@
 
 using Nodivra.Agent;
+using Nodivra.Shared;
 
 var enrollmentMode =
     args.Contains("--enroll");
@@ -24,6 +25,26 @@ var builder =
             a != "--recover").ToArray());
 
 // ==============================================
+// NODIVRA TLS SECURITY POLICY
+// ==============================================
+
+var requireTls13 =
+    builder.Configuration.GetValue<bool>(
+        NodivraTlsPolicy.RequireTls13ConfigurationKey,
+        NodivraTlsPolicy.DefaultRequireTls13);
+
+Console.WriteLine(
+    "NODIVRA TLS | Component: Nodivra.Agent");
+
+Console.WriteLine(
+    $"NODIVRA TLS | Allowed protocols: " +
+    $"{NodivraTlsPolicy.GetProtocols(requireTls13)}");
+
+Console.WriteLine(
+    $"NODIVRA TLS | Preferred key exchange: " +
+    $"{NodivraTlsPolicy.PreferredKeyExchangeGroup}");
+
+// ==============================================
 // EXCLUSIVE AGENT PROCESS
 // ==============================================
 
@@ -31,40 +52,37 @@ using var processLock =
     NodivraAgentRecovery.AcquireStateLock(
         builder.Configuration);
 
+
 // ==============================================
-// NODIVRA API CONNECTION
+// SECURE NODIVRA API CONNECTION
 // ==============================================
 
 builder.Services.AddHttpClient(
     "NodivraApi",
     client =>
     {
-        var apiUrl =
-            builder.Configuration["Api:BaseUrl"]
-
-            ?? throw new InvalidOperationException(
-                "Api:BaseUrl ontbreekt.");
-
-        var uri =
-            new Uri(apiUrl, UriKind.Absolute);
-
-        if (uri.Scheme != Uri.UriSchemeHttps)
-        {
-            throw new InvalidOperationException(
-                "Nodivra Agent vereist HTTPS.");
-        }
-
-        client.BaseAddress = uri;
+        client.BaseAddress =
+            NodivraTlsPolicy.RequireHttpsUri(
+                builder.Configuration["Api:BaseUrl"]);
 
         client.Timeout =
             TimeSpan.FromSeconds(10);
     })
 
     .ConfigurePrimaryHttpMessageHandler(
-        () => new HttpClientHandler
+        services =>
         {
-            AllowAutoRedirect = false
+            var logger = services
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("Nodivra.Tls");
+
+            return NodivraTlsPolicy.CreateApiHandler(
+                requireTls13,
+                message => logger.LogInformation(
+                    "{TlsMessage}",
+                    message));
         });
+
 
 // ==============================================
 // AUTOMATIC AGENT STARTUP

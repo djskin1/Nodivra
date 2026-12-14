@@ -16,6 +16,27 @@ using System.Security.Cryptography;
 
 var builder = WebApplication.CreateBuilder(args);
 
+
+// ======================================================
+// NODIVRA TLS SECURITY POLICY
+// ======================================================
+
+var requireTls13 =
+    builder.Configuration.GetValue<bool>(
+        NodivraTlsPolicy.RequireTls13ConfigurationKey,
+        NodivraTlsPolicy.DefaultRequireTls13);
+
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ConfigureHttpsDefaults(https =>
+    {
+        https.SslProtocols =
+            NodivraTlsPolicy.GetProtocols(
+                requireTls13);
+    });
+});
+
+
 // ======================================================
 // DATABASE CONFIGURATION
 // ======================================================
@@ -341,6 +362,26 @@ builder.Services
 // ======================================================
 
 var app = builder.Build();
+
+
+// ======================================================
+// TLS SECURITY STATUS
+// ======================================================
+
+app.Logger.LogInformation(
+    "NODIVRA TLS | Component: Nodivra.Api");
+
+app.Logger.LogInformation(
+    "NODIVRA TLS | Allowed protocols: {Protocols}",
+    NodivraTlsPolicy.GetProtocols(requireTls13));
+
+app.Logger.LogInformation(
+    "NODIVRA TLS | Preferred key exchange: {Group}",
+    NodivraTlsPolicy.PreferredKeyExchangeGroup);
+
+app.Logger.LogInformation(
+    "NODIVRA TLS | Key exchange provider: Operating system");
+
 
 // ======================================================
 // POST-QUANTUM CAPABILITY CHECK
