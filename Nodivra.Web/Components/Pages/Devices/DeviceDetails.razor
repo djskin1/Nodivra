@@ -63,6 +63,13 @@
 
         @if (displayedDevice is not null)
         {
+            <a class="nd-btn"
+               href="@($"/devices/{Uri.EscapeDataString(ComputerName)}/agent-security")">
+
+                @L["AgentSecurity.Title"]
+
+            </a>
+
             <button type="button"
                     class="btn btn-outline-danger"
                     disabled="@(isLoading || isDeleting)"

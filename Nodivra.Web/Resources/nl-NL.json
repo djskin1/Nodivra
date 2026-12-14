@@ -616,8 +616,21 @@
   "M365.TestFailed": "Verbinding mislukt. Controleer de Tenant ID, Client ID, Client Secret en Microsoft Graph-rechten.",
   "M365.SyncFailed": "De synchronisatie is mislukt. Controleer de API-logboeken.",
   "M365.InvalidGuid": "Voer een geldige Tenant ID en Client ID in.",
-  "M365.Required": "Tenant ID, Client ID en Client Secret zijn verplicht om de koppeling in te schakelen."
+  "M365.Required": "Tenant ID, Client ID en Client Secret zijn verplicht om de koppeling in te schakelen.",
 
-
-
+  "AgentSecurity.Title": "Agent-beveiliging",
+  "AgentSecurity.Status": "Beveiligingsstatus",
+  "AgentSecurity.Active": "Actief",
+  "AgentSecurity.Revoked": "Ingetrokken",
+  "AgentSecurity.RecoveryPending": "Herstel geautoriseerd",
+  "AgentSecurity.Management": "Sleutelbeheer",
+  "AgentSecurity.ConfirmName": "Typ de computernaam ter bevestiging:",
+  "AgentSecurity.Revoke": "Agent intrekken",
+  "AgentSecurity.AuthorizeRecovery": "Herstel autoriseren",
+  "AgentSecurity.RecoveryToken": "Eenmalige herstelcode",
+  "AgentSecurity.ValidMinutes": "Geldig in minuten",
+  "AgentSecurity.TokenWarning": "Bewaar deze herstelcode vertrouwelijk. Hiermee kan een nieuwe Agent-identiteit worden geregistreerd.",
+  "AgentSecurity.HideToken": "Herstelcode verbergen",
+  "AgentSecurity.AccessDenied": "Alleen Administrators hebben toegang tot Agent-beveiliging.",
+  "AgentSecurity.Error": "De Agent-beveiligingsactie kon niet worden uitgevoerd."
 }

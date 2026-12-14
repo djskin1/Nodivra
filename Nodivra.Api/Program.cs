@@ -612,6 +612,46 @@ app.MapPost(
             .RequestSizeLimitAttribute(32 * 1024))
     .AllowAnonymous();
 
+
+// ======================================================
+// SECURE AGENT RECOVERY
+// ======================================================
+
+app.MapPost(
+    NodivraAgentRecoveryProtocol.RecoveryPath,
+    async Task<IResult> (
+        AgentEnrollmentRequest request,
+        NodivraAgentRegistry registry,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+    {
+        if (!context.Request.IsHttps)
+        {
+            return Results.StatusCode(403);
+        }
+
+        if (context.Request.QueryString.HasValue)
+        {
+            return Results.BadRequest();
+        }
+
+        context.Response.Headers.CacheControl =
+            "no-store";
+
+        var recovered =
+            await registry.RecoverAsync(
+                request,
+                cancellationToken);
+
+        return recovered
+            ? Results.NoContent()
+            : Results.Unauthorized();
+    })
+    .WithMetadata(
+        new Microsoft.AspNetCore.Mvc
+            .RequestSizeLimitAttribute(32 * 1024))
+    .AllowAnonymous();
+
 // ======================================================
 // DEVICE STORAGE
 // ======================================================

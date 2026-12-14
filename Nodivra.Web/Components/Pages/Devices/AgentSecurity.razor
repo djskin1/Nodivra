@@ -1,0 +1,423 @@
+﻿@page "/devices/{ComputerName}/agent-security"
+
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Net.Http.Json
+@using Nodivra.Shared
+@using Nodivra.Infrastructure.Security
+@using Nodivra.Web.Localization
+@using Nodivra.Web.Security
+
+@attribute [Authorize]
+
+@inject NodivraApiClient Api
+@inject NodivraAccessService Access
+@inject AuthenticationStateProvider Authentication
+@inject UiText L
+
+<PageTitle>
+    NODIVRA - @L["AgentSecurity.Title"]
+</PageTitle>
+
+<div class="nd-page-heading">
+    <div>
+
+        <div class="nd-breadcrumb">
+            <a href="@($"/devices/{Uri.EscapeDataString(ComputerName)}")">
+                @ComputerName
+            </a>
+        </div>
+
+        <h1 class="nd-page-title">
+            @L["AgentSecurity.Title"]
+        </h1>
+
+        <p class="nd-page-subtitle">
+            @ComputerName
+        </p>
+
+    </div>
+</div>
+
+@if (isLoading)
+{
+    <p>@L["Devices.Loading"]</p>
+}
+else if (!isAdministrator)
+{
+    <div class="alert alert-danger">
+        @L["AgentSecurity.AccessDenied"]
+    </div>
+}
+else
+{
+    @if (hasError)
+    {
+        <div class="alert alert-danger">
+            @L["AgentSecurity.Error"]
+        </div>
+    }
+
+    @if (state is not null)
+    {
+        <section class="nd-panel mt-3">
+
+            <h3 class="nd-section-title">
+                @L["AgentSecurity.Status"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            <p>
+                <strong>Agent ID:</strong>
+
+                @state.AgentId
+            </p>
+
+            <p>
+                <strong>ML-DSA-65 KeyId:</strong>
+
+                <code class="text-break">
+                    @state.KeyId
+                </code>
+            </p>
+
+            @if (state.IsActive)
+            {
+                <span class="badge bg-success">
+                    @L["AgentSecurity.Active"]
+                </span>
+            }
+            else
+            {
+                <span class="badge bg-danger">
+                    @L["AgentSecurity.Revoked"]
+                </span>
+            }
+
+            @if (state.RecoveryPending)
+            {
+                <span class="badge bg-warning text-dark">
+                    @L["AgentSecurity.RecoveryPending"]
+                </span>
+            }
+
+        </section>
+
+        <section class="nd-panel mt-3">
+
+            <h3 class="nd-section-title">
+                @L["AgentSecurity.Management"]
+            </h3>
+
+            <div class="nd-divider"></div>
+
+            <p>
+                @L["AgentSecurity.ConfirmName"]
+
+                <strong>@ComputerName</strong>
+            </p>
+
+            <input class="form-control mb-3"
+                   type="text"
+                   autocomplete="off"
+                   @bind="confirmation"
+                   @bind:event="oninput" />
+
+            @if (state.IsActive)
+            {
+                <button type="button"
+                        class="btn btn-danger"
+                        disabled="@(isBusy || !Confirmed)"
+                        @onclick="RevokeAsync">
+
+                    @L["AgentSecurity.Revoke"]
+
+                </button>
+            }
+            else
+            {
+                <button type="button"
+                        class="btn btn-primary"
+                        disabled="@(isBusy || !Confirmed)"
+                        @onclick="AuthorizeRecoveryAsync">
+
+                    @L["AgentSecurity.AuthorizeRecovery"]
+
+                </button>
+            }
+
+            <button type="button"
+                    class="nd-btn ms-2"
+                    disabled="@isBusy"
+                    @onclick="RefreshAsync">
+
+                @L["Common.Refresh"]
+
+            </button>
+
+        </section>
+
+        @if (grant is not null)
+        {
+            <section class="nd-panel mt-3">
+
+                <h3 class="nd-section-title">
+                    @L["AgentSecurity.RecoveryToken"]
+                </h3>
+
+                <div class="alert alert-warning">
+
+                    @L["AgentSecurity.TokenWarning"]
+
+                    <p class="mt-2 mb-0">
+                        @L["AgentSecurity.ValidMinutes"]:
+                        @grant.ValidForMinutes
+                    </p>
+
+                </div>
+
+                <textarea class="form-control"
+                          rows="3"
+                          readonly
+                          spellcheck="false"
+                          autocomplete="off"
+                          value="@grant.RecoveryToken">
+                </textarea>
+
+                <button type="button"
+                        class="nd-btn mt-3"
+                        @onclick="HideToken">
+
+                    @L["AgentSecurity.HideToken"]
+
+                </button>
+
+            </section>
+        }
+    }
+}
+
+@code {
+
+    [Parameter]
+    public string ComputerName { get; set; } = "";
+
+    private AgentSecurityState? state;
+
+    private AgentRecoveryGrant? grant;
+
+    private bool isLoading = true;
+
+    private bool isAdministrator;
+
+    private bool isBusy;
+
+    private bool hasError;
+
+    private string confirmation = "";
+
+    private bool Confirmed =>
+        string.Equals(
+            confirmation.Trim(),
+            ComputerName,
+            StringComparison.OrdinalIgnoreCase);
+
+    private string ApiPath =>
+        $"api/agents/security/" +
+        Uri.EscapeDataString(ComputerName);
+
+    protected override async Task
+        OnParametersSetAsync()
+    {
+        grant = null;
+
+        state = null;
+
+        confirmation = "";
+
+        isLoading = true;
+
+        try
+        {
+            var authentication =
+                await Authentication
+                    .GetAuthenticationStateAsync();
+
+            var access =
+                await Access.GetAccessAsync(
+                    authentication.User);
+
+            isAdministrator =
+                access.IsAuthenticated &&
+                access.IsAdministrator;
+
+            if (isAdministrator)
+            {
+                await LoadStateAsync();
+            }
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task LoadStateAsync()
+    {
+        hasError = false;
+
+        try
+        {
+            using var client =
+                await Api.CreateAsync();
+
+            using var response =
+                await client.GetAsync(ApiPath);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                state = null;
+
+                hasError = true;
+
+                return;
+            }
+
+            state =
+                await response.Content
+                    .ReadFromJsonAsync<
+                        AgentSecurityState>();
+
+            hasError = state is null;
+        }
+        catch (Exception)
+        {
+            state = null;
+
+            hasError = true;
+        }
+    }
+
+    private async Task RefreshAsync()
+    {
+        grant = null;
+
+        confirmation = "";
+
+        await LoadStateAsync();
+    }
+
+    private async Task RevokeAsync()
+    {
+        if (!isAdministrator ||
+            !Confirmed ||
+            state is null ||
+            !state.IsActive ||
+            isBusy)
+        {
+            return;
+        }
+
+        isBusy = true;
+
+        grant = null;
+
+        hasError = false;
+
+        try
+        {
+            using var client =
+                await Api.CreateAsync();
+
+            using var response =
+                await client.PostAsJsonAsync(
+                    $"{ApiPath}/revoke",
+
+                    new AgentSecurityCommand(
+                        state.AgentId));
+
+            if (!response.IsSuccessStatusCode)
+            {
+                hasError = true;
+
+                return;
+            }
+
+            confirmation = "";
+
+            await LoadStateAsync();
+        }
+        catch (Exception)
+        {
+            hasError = true;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private async Task AuthorizeRecoveryAsync()
+    {
+        if (!isAdministrator ||
+            !Confirmed ||
+            state is null ||
+            state.IsActive ||
+            isBusy)
+        {
+            return;
+        }
+
+        isBusy = true;
+
+        grant = null;
+
+        hasError = false;
+
+        try
+        {
+            using var client =
+                await Api.CreateAsync();
+
+            using var response =
+                await client.PostAsJsonAsync(
+                    $"{ApiPath}/recovery-token",
+
+                    new AgentSecurityCommand(
+                        state.AgentId));
+
+            if (!response.IsSuccessStatusCode)
+            {
+                hasError = true;
+
+                return;
+            }
+
+            grant =
+                await response.Content
+                    .ReadFromJsonAsync<
+                        AgentRecoveryGrant>();
+
+            confirmation = "";
+
+            await LoadStateAsync();
+
+            if (grant is null)
+                hasError = true;
+        }
+        catch (Exception)
+        {
+            hasError = true;
+        }
+        finally
+        {
+            isBusy = false;
+        }
+    }
+
+    private void HideToken()
+    {
+        grant = null;
+    }
+}

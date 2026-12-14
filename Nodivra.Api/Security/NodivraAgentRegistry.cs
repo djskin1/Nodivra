@@ -8,7 +8,7 @@ using System.Security.Cryptography;
 
 namespace Nodivra.Api.Security;
 
-public sealed class NodivraAgentRegistry
+public sealed partial class NodivraAgentRegistry
 {
     private readonly NodivraDbContext _database;
 
@@ -294,20 +294,21 @@ public sealed class NodivraAgentRegistry
         WHERE ComputerName = @computerName
           AND IsActive = 1
 
-          AND
-          (
-              (
-                  AgentId IS NULL
-                  AND EnrollmentHash = @enrollmentHash
-                  AND EnrollmentExpiresUtc >
-                      SYSUTCDATETIME()
-              )
-              OR
-              (
-                  AgentId = @agentId
-                  AND KeyHash = @keyHash
-              )
-          )
+          AND NOT EXISTS
+  (
+      SELECT 1
+      FROM dbo.NodivraAgentRetiredIdentities
+
+      WHERE AgentId = @agentId
+         OR PqcKeyId = @pqcKeyId
+  )
+
+  AND NOT EXISTS
+  (
+      SELECT 1
+      FROM dbo.NodivraAgentPqcRotations
+      WHERE OldKeyId = @pqcKeyId
+  )
 
           AND
           (
@@ -939,6 +940,20 @@ public sealed class NodivraAgentRegistry
                   AND IsActive = 1
                   AND PqcKeyId = @oldKeyId
                   AND PqcPublicKey = @oldPublicKey
+
+                                  AND NOT EXISTS
+                (
+                    SELECT 1
+                    FROM dbo.NodivraAgentRetiredIdentities
+                    WHERE PqcKeyId = @newKeyId
+                )
+
+                AND NOT EXISTS
+                (
+                    SELECT 1
+                    FROM dbo.NodivraAgentPqcRotations
+                    WHERE OldKeyId = @newKeyId
+                )
 
                   AND NOT EXISTS
                   (

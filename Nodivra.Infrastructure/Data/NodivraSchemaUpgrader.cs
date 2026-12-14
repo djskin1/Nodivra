@@ -554,6 +554,66 @@ public static class NodivraSchemaUpgrader
                         UNIQUE (AgentId, NewKeyId)
                 );
             END;
+            """),
+
+         // ==============================================
+        // AGENT REVOCATION AND SECURE RECOVERY
+        // ==============================================
+
+        new(
+            "20261214_004_AgentPqcRecovery",
+            """
+            IF COL_LENGTH(
+                N'dbo.NodivraAgents',
+                N'RecoveryHash') IS NULL
+            BEGIN
+                ALTER TABLE dbo.NodivraAgents
+                ADD RecoveryHash binary(32) NULL;
+            END;
+
+            IF COL_LENGTH(
+                N'dbo.NodivraAgents',
+                N'RecoveryExpiresUtc') IS NULL
+            BEGIN
+                ALTER TABLE dbo.NodivraAgents
+                ADD RecoveryExpiresUtc datetime2(0) NULL;
+            END;
+
+            IF COL_LENGTH(
+                N'dbo.NodivraAgents',
+                N'RecoveryCompletedHash') IS NULL
+            BEGIN
+                ALTER TABLE dbo.NodivraAgents
+                ADD RecoveryCompletedHash binary(32) NULL;
+            END;
+
+            IF OBJECT_ID(
+                N'dbo.NodivraAgentRetiredIdentities',
+                N'U'
+            ) IS NULL
+            BEGIN
+                CREATE TABLE dbo.NodivraAgentRetiredIdentities
+                (
+                    AgentId uniqueidentifier NOT NULL,
+
+                    ComputerName nvarchar(63) NOT NULL,
+
+                    PqcKeyId binary(32) NULL,
+
+                    RetiredUtc datetime2(0) NOT NULL
+                        DEFAULT SYSUTCDATETIME(),
+
+                    CONSTRAINT
+                        PK_NodivraAgentRetiredIdentities
+                        PRIMARY KEY (AgentId)
+                );
+
+                CREATE INDEX
+                    IX_NodivraAgentRetiredIdentities_PqcKeyId
+
+                ON dbo.NodivraAgentRetiredIdentities
+                    (PqcKeyId);
+            END;
             """)
     ];
 

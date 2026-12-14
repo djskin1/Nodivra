@@ -8,14 +8,59 @@ public sealed record NodivraAgentIdentity(
     Guid AgentId,
     string AgentKey)
 {
-    public static string GetDirectory(
+
+    public static string GetRootDirectory(
         IConfiguration configuration)
     {
-        return configuration["Agent:StateDirectory"]
+        return Path.GetFullPath(
+            configuration["Agent:StateDirectory"]
             ?? Path.Combine(
                 Environment.GetFolderPath(
                     Environment.SpecialFolder.LocalApplicationData),
-                "Nodivra.Agent");
+                "Nodivra.Agent"));
+    }
+
+    public static string GetDirectory(
+        IConfiguration configuration)
+    {
+        var root =
+            GetRootDirectory(configuration);
+
+        var pointerPath = Path.Combine(
+            root,
+            "active-generation");
+
+        // Existing Agent installations remain compatible.
+
+        if (!File.Exists(pointerPath))
+            return root;
+
+        var generation =
+            File.ReadAllText(pointerPath).Trim();
+
+        if (generation.Length != 73 ||
+            !generation.StartsWith(
+                "recovery-",
+                StringComparison.Ordinal) ||
+            !generation[9..].All(Uri.IsHexDigit))
+        {
+            throw new CryptographicException(
+                "NODIVRA | Invalid Agent generation.");
+        }
+
+        var directory =
+            Path.Combine(root, generation);
+
+        if (!File.Exists(
+                Path.Combine(
+                    directory,
+                    "agent.identity")))
+        {
+            throw new CryptographicException(
+                "NODIVRA | Active recovered identity missing.");
+        }
+
+        return directory;
     }
 
     public static NodivraAgentIdentity LoadOrCreate(

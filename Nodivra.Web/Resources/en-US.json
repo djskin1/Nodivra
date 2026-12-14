@@ -616,6 +616,23 @@
   "M365.TestFailed": "Connection failed. Check the Tenant ID, Client ID, Client Secret and Microsoft Graph permissions.",
   "M365.SyncFailed": "Synchronization failed. Check the API logs.",
   "M365.InvalidGuid": "Enter valid Tenant and Client IDs.",
-  "M365.Required": "Tenant ID, Client ID and Client Secret are required to enable this connection."
+  "M365.Required": "Tenant ID, Client ID and Client Secret are required to enable this connection.",
+
+  "AgentSecurity.Title": "Agent Security",
+  "AgentSecurity.Status": "Security status",
+  "AgentSecurity.Active": "Active",
+  "AgentSecurity.Revoked": "Revoked",
+  "AgentSecurity.RecoveryPending": "Recovery authorized",
+  "AgentSecurity.Management": "Key management",
+  "AgentSecurity.ConfirmName": "Enter the computer name to confirm:",
+  "AgentSecurity.Revoke": "Revoke Agent",
+  "AgentSecurity.AuthorizeRecovery": "Authorize recovery",
+  "AgentSecurity.RecoveryToken": "One-time recovery token",
+  "AgentSecurity.ValidMinutes": "Valid for minutes",
+  "AgentSecurity.TokenWarning": "Keep this recovery token confidential. It can be used to register a new Agent identity.",
+  "AgentSecurity.HideToken": "Hide recovery token",
+  "AgentSecurity.AccessDenied": "Only Administrators can access Agent Security.",
+  "AgentSecurity.Error": "The Agent security operation could not be completed."
+
 
 }
