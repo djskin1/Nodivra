@@ -347,10 +347,29 @@ builder.Services
         TryAllIssuerSigningKeys = false,
 
         CryptoProviderFactory =
-            new CryptoProviderFactory
+        new CryptoProviderFactory
+        {
+            CacheSignatureProviders = false
+        },
+
+            IssuerSigningKeyResolver =
+        (_, _, keyId, _) =>
+        {
+            var context =
+                jwtHttpContextAccessor.HttpContext;
+
+            if (context is null)
             {
-                CacheSignatureProviders = false
+                return Array.Empty<SecurityKey>();
             }
+
+            return pqcJwtKeys.Resolve(
+                keyId,
+
+                resource =>
+                    context.Response.RegisterForDispose(
+                        resource));
+        }
     };
 
         // Verify that JWT owner is still active.
