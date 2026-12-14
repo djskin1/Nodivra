@@ -7,52 +7,56 @@ namespace Nodivra.Web.Security;
 
 public sealed class NodivraJwtTokenIssuer
 {
-    private readonly NodivraPqcJwtKeyStore? _pqcKeyStore;
-
-    private readonly SigningCredentials?
-        _symmetricCredentials;
+    private readonly NodivraPqcJwtKeyStore _pqcKeyStore;
 
     public NodivraJwtTokenIssuer(
-        NodivraPqcJwtKeyStore? pqcKeyStore,
-        SigningCredentials? symmetricCredentials)
+        NodivraPqcJwtKeyStore pqcKeyStore)
     {
         _pqcKeyStore = pqcKeyStore;
-        _symmetricCredentials = symmetricCredentials;
     }
+
+    // ==================================================
+    // POST-QUANTUM JWT ISSUANCE
+    // ==================================================
 
     public string CreateToken(Guid userId)
     {
         if (userId == Guid.Empty)
+        {
             throw new UnauthorizedAccessException();
-
-        if (_pqcKeyStore is not null)
-        {
-            return _pqcKeyStore.Sign(
-                credentials =>
-                    CreateJwt(userId, credentials));
         }
 
-        if (_symmetricCredentials is null)
-        {
-            throw new InvalidOperationException(
-                "NODIVRA | JWT signing credentials missing.");
-        }
-
-        return CreateJwt(
-            userId,
-            _symmetricCredentials);
+        return _pqcKeyStore.Sign(
+            credentials =>
+                CreateJwt(userId, credentials));
     }
+
+    // ==================================================
+    // CREATE SIGNED JWT
+    // ==================================================
 
     private static string CreateJwt(
         Guid userId,
         SigningCredentials credentials)
     {
+        if (!string.Equals(
+                credentials.Algorithm,
+                NodivraCryptoPolicy.PqcSignatureAlgorithm,
+                StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(
+                "NODIVRA | Only ML-DSA-65 JWT signing " +
+                "is permitted.");
+        }
+
         var now = DateTime.UtcNow;
 
         var token = new JwtSecurityToken(
-            issuer: NodivraCryptoPolicy.JwtIssuer,
+            issuer:
+                NodivraCryptoPolicy.JwtIssuer,
 
-            audience: NodivraCryptoPolicy.JwtAudience,
+            audience:
+                NodivraCryptoPolicy.JwtAudience,
 
             claims:
             [
@@ -61,12 +65,15 @@ public sealed class NodivraJwtTokenIssuer
                     userId.ToString("D"))
             ],
 
-            notBefore: now,
+            notBefore:
+                now,
 
-            expires: now.Add(
-                NodivraCryptoPolicy.JwtLifetime),
+            expires:
+                now.Add(
+                    NodivraCryptoPolicy.JwtLifetime),
 
-            signingCredentials: credentials);
+            signingCredentials:
+                credentials);
 
         return new JwtSecurityTokenHandler()
             .WriteToken(token);

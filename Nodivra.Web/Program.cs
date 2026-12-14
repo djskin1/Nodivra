@@ -11,7 +11,80 @@ using Nodivra.Web.Localization;
 using Nodivra.Web.Security;
 using Nodivra.Shared;
 
-var builder = WebApplication.CreateBuilder(args);
+
+// ======================================================
+// NODIVRA JWT PROVISIONING MODE
+// ======================================================
+
+var initializeJwt = args.Any(argument =>
+    string.Equals(
+        argument,
+        "--initialize-jwt",
+        StringComparison.OrdinalIgnoreCase));
+
+var applicationArgs = args
+    .Where(argument =>
+        !string.Equals(
+            argument,
+            "--initialize-jwt",
+            StringComparison.OrdinalIgnoreCase))
+    .ToArray();
+
+var builder =
+    WebApplication.CreateBuilder(applicationArgs);
+
+// ======================================================
+// INITIAL JWT KEY PROVISIONING
+// ======================================================
+
+if (initializeJwt)
+{
+    var provisioningDevelopment =
+        builder.Environment.IsDevelopment();
+
+    Console.WriteLine(
+        "NODIVRA SETUP | JWT provisioning started.");
+
+    Console.WriteLine(
+        $"NODIVRA SETUP | Environment: " +
+        $"{builder.Environment.EnvironmentName}");
+
+    using var provisioningKeys =
+        new NodivraPqcJwtKeyStore(
+            signing: true,
+
+            isDevelopment:
+                provisioningDevelopment,
+
+            publicDirectory:
+                provisioningDevelopment
+                    ? null
+                    : NodivraDeploymentPaths
+                        .GetJwtPublicDirectory(),
+
+            privateDirectory:
+                provisioningDevelopment
+                    ? null
+                    : NodivraDeploymentPaths
+                        .GetJwtPrivateDirectory());
+
+    provisioningKeys.RotateIfDue(
+        allowInitialProvisioning: true);
+
+    var keyId =
+        provisioningKeys.ValidatePublicRing();
+
+    Console.WriteLine(
+        "NODIVRA SETUP | JWT algorithm: ML-DSA-65");
+
+    Console.WriteLine(
+        $"NODIVRA SETUP | JWT KeyId: {keyId}");
+
+    Console.WriteLine(
+        "NODIVRA SETUP | JWT provisioning SUCCESS.");
+
+    return;
+}
 
 // ======================================================
 // INSTALLED PRODUCTION CONFIGURATION
@@ -98,41 +171,58 @@ builder.WebHost.ConfigureKestrel(options =>
 // NODIVRA JWT SIGNING KEY
 // ======================================================
 
-var usePqcJwt = NodivraCryptoPolicy.UsePqcJwt(
-    builder.Environment.IsDevelopment());
 
-using var pqcJwtKeys = usePqcJwt
-    ? new NodivraPqcJwtKeyStore(signing: true)
-    : null;
+// ======================================================
+// NODIVRA ML-DSA-65 JWT SIGNING
+// ======================================================
 
-SigningCredentials? symmetricCredentials = null;
+using var pqcJwtKeys =
+    new NodivraPqcJwtKeyStore(
+        signing: true,
 
-if (usePqcJwt)
-{
-    // Initialize or migrate existing keys automatically.
-    pqcJwtKeys!.RotateIfDue();
+        isDevelopment:
+            isDevelopment,
 
-    builder.Services.AddSingleton(pqcJwtKeys!);
+        publicDirectory:
+            isDevelopment
+                ? null
+                : NodivraDeploymentPaths
+                    .GetJwtPublicDirectory(),
 
-    builder.Services.AddHostedService<
-        NodivraPqcKeyRotationService>();
-}
-else
-{
-    var symmetricKey = new SymmetricSecurityKey(
-        NodivraJwtKeyStore.Load(
-            builder.Configuration,
-            builder.Environment.IsDevelopment()));
+        privateDirectory:
+            isDevelopment
+                ? null
+                : NodivraDeploymentPaths
+                    .GetJwtPrivateDirectory());
 
-    symmetricCredentials = new SigningCredentials(
-        symmetricKey,
-        NodivraCryptoPolicy.JwtAlgorithm);
-}
+// Development may initialize automatically.
+// Production requires explicit provisioning.
+
+pqcJwtKeys.RotateIfDue();
+
+var activeJwtKeyId =
+    pqcJwtKeys.ValidatePublicRing();
+
+Console.WriteLine(
+    "NODIVRA JWT | Algorithm: ML-DSA-65");
+
+Console.WriteLine(
+    $"NODIVRA JWT | Active KeyId: {activeJwtKeyId}");
+
+Console.WriteLine(
+    $"NODIVRA JWT | Storage: " +
+    $"{(isDevelopment ? "Development" : "Production")}");
+
+Console.WriteLine(
+    "NODIVRA JWT | Signing key validation SUCCESS");
+
+builder.Services.AddSingleton(pqcJwtKeys);
+
+builder.Services.AddHostedService<
+    NodivraPqcKeyRotationService>();
 
 builder.Services.AddSingleton(
-    new NodivraJwtTokenIssuer(
-        pqcJwtKeys,
-        symmetricCredentials));
+    new NodivraJwtTokenIssuer(pqcJwtKeys));
 
 // Language
 builder.Services.AddSingleton<UiCatalog>();
@@ -338,13 +428,9 @@ app.Logger.LogInformation(
 // POST-QUANTUM CAPABILITY CHECK
 // ======================================================
 
-if (app.Environment.IsDevelopment())
-{
-    NodivraPqcCapabilities.Check(
+NodivraPqcCapabilities.Check(
     app.Logger,
-    "Nodivra.Web",
-    usePqcJwt);
-}
+    "Nodivra.Web");
 
 // ======================================================
 // Security

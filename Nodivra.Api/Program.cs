@@ -256,19 +256,45 @@ builder.Services.AddScoped<
 // USER AUTHENTICATION - JWT
 // ======================================================
 
-var usePqcJwt = NodivraCryptoPolicy.UsePqcJwt(
-    builder.Environment.IsDevelopment());
 
-using var pqcJwtKeys = usePqcJwt
-    ? new NodivraPqcJwtKeyStore(signing: false)
-    : null;
+// ======================================================
+// NODIVRA ML-DSA-65 PUBLIC KEY VERIFICATION
+// ======================================================
 
-SecurityKey? symmetricJwtKey = usePqcJwt
-    ? null
-    : new SymmetricSecurityKey(
-        NodivraJwtKeyStore.Load(
-            builder.Configuration,
-            builder.Environment.IsDevelopment()));
+using var pqcJwtKeys =
+    new NodivraPqcJwtKeyStore(
+        signing: false,
+
+        isDevelopment:
+            isDevelopment,
+
+        publicDirectory:
+            isDevelopment
+                ? null
+                : NodivraDeploymentPaths
+                    .GetJwtPublicDirectory());
+
+// Production requires a provisioned public keyring.
+// Development preserves the existing parallel startup.
+
+if (!isDevelopment)
+{
+    var activeJwtKeyId =
+        pqcJwtKeys.ValidatePublicRing();
+
+    Console.WriteLine(
+        $"NODIVRA JWT | Active public KeyId: " +
+        $"{activeJwtKeyId}");
+
+    Console.WriteLine(
+        "NODIVRA JWT | Public keyring validation SUCCESS");
+}
+
+Console.WriteLine(
+    "NODIVRA JWT | Algorithm: ML-DSA-65");
+
+Console.WriteLine(
+    "NODIVRA JWT | Mode: Public key verification only");
 
 var pqcValidationLogged = 0;
 
@@ -288,68 +314,44 @@ builder.Services
     {
         options.MapInboundClaims = false;
 
-
-
         options.TokenValidationParameters =
-            new TokenValidationParameters
+    new TokenValidationParameters
+    {
+        ValidateIssuer = true,
+
+        ValidIssuer =
+            NodivraCryptoPolicy.JwtIssuer,
+
+        ValidateAudience = true,
+
+        ValidAudience =
+            NodivraCryptoPolicy.JwtAudience,
+
+        ValidateIssuerSigningKey = true,
+
+        ValidAlgorithms =
+            new[]
             {
-                ValidateIssuer = true,
-                ValidIssuer = NodivraCryptoPolicy.JwtIssuer,
+                NodivraCryptoPolicy.PqcSignatureAlgorithm
+            },
 
-                ValidateAudience = true,
-                ValidAudience = NodivraCryptoPolicy.JwtAudience,
+        ValidateLifetime = true,
 
-                ValidateIssuerSigningKey = true,
+        RequireExpirationTime = true,
 
-                ValidAlgorithms =
-                    new[]
-                    {
-                NodivraCryptoPolicy.GetJwtAlgorithm(
-                    usePqcJwt)
-                    },
+        RequireSignedTokens = true,
 
-                IssuerSigningKey = symmetricJwtKey,
+        ClockSkew =
+            NodivraCryptoPolicy.JwtClockSkew,
 
-                ValidateLifetime = true,
-                RequireExpirationTime = true,
-                RequireSignedTokens = true,
+        TryAllIssuerSigningKeys = false,
 
-                ClockSkew =
-                    NodivraCryptoPolicy.JwtClockSkew
-            };
-
-
-        if (usePqcJwt)
-        {
-            options.TokenValidationParameters
-                .TryAllIssuerSigningKeys = false;
-
-            options.TokenValidationParameters
-                .CryptoProviderFactory =
-                    new CryptoProviderFactory
-                    {
-                        CacheSignatureProviders = false
-                    };
-
-            options.TokenValidationParameters
-                .IssuerSigningKeyResolver =
-                    (_, _, keyId, _) =>
-                    {
-                        var context =
-                            jwtHttpContextAccessor.HttpContext;
-
-                        if (context is null)
-                        {
-                            return Array.Empty<SecurityKey>();
-                        }
-
-                        return pqcJwtKeys!.Resolve(
-                            keyId,
-                            resource =>
-                                context.Response.RegisterForDispose(
-                                    resource));
-                    };
-        }
+        CryptoProviderFactory =
+            new CryptoProviderFactory
+            {
+                CacheSignatureProviders = false
+            }
+    };
 
         // Verify that JWT owner is still active.
         options.Events = new JwtBearerEvents
@@ -411,9 +413,8 @@ builder.Services
 
                     context.Fail("User account is not active.");
                 }
-                else if (usePqcJwt &&
-                    Interlocked.Exchange(
-                     ref pqcValidationLogged, 1) == 0)
+                else if (Interlocked.Exchange(
+                    ref pqcValidationLogged, 1) == 0)
                 {
                     var logger = context.HttpContext.RequestServices
                         .GetRequiredService<ILoggerFactory>()
@@ -525,13 +526,9 @@ app.Logger.LogInformation(
 // POST-QUANTUM CAPABILITY CHECK
 // ======================================================
 
-if (app.Environment.IsDevelopment())
-{
-    NodivraPqcCapabilities.Check(
+NodivraPqcCapabilities.Check(
     app.Logger,
-    "Nodivra.Api",
-    usePqcJwt);
-}
+    "Nodivra.Api");
 
 // ======================================================
 // DATABASE CONNECTION TEST

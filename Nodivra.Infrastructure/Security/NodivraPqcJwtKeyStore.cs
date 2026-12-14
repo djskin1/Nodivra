@@ -5,11 +5,10 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Nodivra.Infrastructure.Security;
 
-#pragma warning disable SYSLIB5006
-
 public sealed class NodivraPqcJwtKeyStore : IDisposable
 {
     private readonly bool _signing;
+    private readonly bool _isDevelopment;
     private readonly object _sync = new();
 
     private readonly string _directory;
@@ -33,7 +32,12 @@ public sealed class NodivraPqcJwtKeyStore : IDisposable
     // CONSTRUCTOR
     // ==================================================
 
-    public NodivraPqcJwtKeyStore(bool signing)
+
+    public NodivraPqcJwtKeyStore(
+        bool signing,
+        bool isDevelopment,
+        string? publicDirectory = null,
+        string? privateDirectory = null)
     {
         if (!OperatingSystem.IsWindows() ||
             !MLDsa.IsSupported)
@@ -44,31 +48,121 @@ public sealed class NodivraPqcJwtKeyStore : IDisposable
 
         _signing = signing;
 
-        _directory = Path.Combine(
-            Environment.GetFolderPath(
-                Environment.SpecialFolder.LocalApplicationData),
-            "Nodivra.Development",
-            "PQC");
+        _isDevelopment = isDevelopment;
+
+        string publicPath;
+
+        // ==============================================
+        // EXISTING DEVELOPMENT STORAGE
+        // ==============================================
+
+        if (isDevelopment)
+        {
+            _directory = Path.Combine(
+                Environment.GetFolderPath(
+                    Environment.SpecialFolder
+                        .LocalApplicationData),
+                "Nodivra.Development",
+                "PQC");
+
+            publicPath = _directory;
+
+            if (_signing)
+            {
+                Directory.CreateDirectory(_directory);
+            }
+        }
+        else
+        {
+            // ==========================================
+            // SEPARATE PRODUCTION KEY STORAGE
+            // ==========================================
+
+            publicPath = RequireExistingDirectory(
+                publicDirectory,
+                "public");
+
+            if (_signing)
+            {
+                _directory = RequireExistingDirectory(
+                    privateDirectory,
+                    "private");
+
+                if (string.Equals(
+                        _directory,
+                        publicPath,
+                        StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidOperationException(
+                        "NODIVRA | Production JWT public and " +
+                        "private directories must be separate.");
+                }
+            }
+            else
+            {
+                if (privateDirectory is not null)
+                {
+                    throw new InvalidOperationException(
+                        "NODIVRA | JWT verifier must not " +
+                        "receive a private key directory.");
+                }
+
+                // The verifier only uses the public ring.
+
+                _directory = publicPath;
+            }
+        }
 
         _ringPath = Path.Combine(
-            _directory, "jwt-keyring.json");
+            publicPath,
+            "jwt-keyring.json");
 
         _legacyPrivatePath = Path.Combine(
-            _directory, "jwt-mldsa65.private");
+            _directory,
+            "jwt-mldsa65.private");
 
         _legacyPublicPath = Path.Combine(
-            _directory, "jwt-mldsa65.public");
+            _directory,
+            "jwt-mldsa65.public");
 
         if (_signing)
         {
-            Directory.CreateDirectory(_directory);
-
             _writerLock = new FileStream(
-                Path.Combine(_directory, "rotation.lock"),
+                Path.Combine(
+                    _directory,
+                    "rotation.lock"),
+
                 FileMode.OpenOrCreate,
+
                 FileAccess.ReadWrite,
+
                 FileShare.None);
         }
+    }
+
+    private static string RequireExistingDirectory(
+        string? path,
+        string purpose)
+    {
+        if (string.IsNullOrWhiteSpace(path) ||
+            !Path.IsPathFullyQualified(path))
+        {
+            throw new InvalidOperationException(
+                $"NODIVRA | Invalid JWT {purpose} directory.");
+        }
+
+        var fullPath =
+            Path.TrimEndingDirectorySeparator(
+                Path.GetFullPath(path));
+
+        if (!Directory.Exists(fullPath))
+        {
+            throw new InvalidOperationException(
+                $"NODIVRA | JWT {purpose} directory " +
+                "has not been provisioned.");
+        }
+
+        return fullPath;
     }
 
     // ==================================================
@@ -89,7 +183,14 @@ public sealed class NodivraPqcJwtKeyStore : IDisposable
 
     private string GetPrivatePath(string keyId)
     {
+        if (!_signing)
+        {
+            throw new InvalidOperationException(
+                "NODIVRA | JWT private key access is forbidden.");
+        }
+
         if (!IsValidKeyId(keyId))
+
         {
             throw new CryptographicException(
                 "NODIVRA | Invalid key identifier.");
@@ -157,6 +258,8 @@ public sealed class NodivraPqcJwtKeyStore : IDisposable
                     "NODIVRA | Invalid JWT keyring.");
             }
 
+            ValidateRing(ring);
+
             return ring;
         }
         catch (FileNotFoundException)
@@ -168,6 +271,82 @@ public sealed class NodivraPqcJwtKeyStore : IDisposable
             return null;
         }
     }
+
+
+    private static void ValidateEntry(KeyEntry entry)
+    {
+        if (entry is null ||
+            !IsValidKeyId(entry.KeyId) ||
+            entry.PublicKey is not { Length: 1952 })
+        {
+            throw new CryptographicException(
+                "NODIVRA | Invalid JWT public key entry.");
+        }
+
+        if (!string.Equals(
+                GetKeyId(entry.PublicKey),
+                entry.KeyId,
+                StringComparison.Ordinal))
+        {
+            throw new CryptographicException(
+                "NODIVRA | JWT public key identifier mismatch.");
+        }
+
+        if (entry.CreatedUtc == default)
+        {
+            throw new CryptographicException(
+                "NODIVRA | Invalid JWT key creation time.");
+        }
+    }
+
+    private static void ValidateRing(KeyRing ring)
+    {
+        ValidateEntry(ring.Current);
+
+        if (ring.Current.AcceptUntilUtc is not null)
+        {
+            throw new CryptographicException(
+                "NODIVRA | Invalid current JWT key.");
+        }
+
+        var identifiers = new HashSet<string>(
+            StringComparer.Ordinal)
+    {
+        ring.Current.KeyId
+    };
+
+        foreach (var previous in ring.Previous)
+        {
+            ValidateEntry(previous);
+
+            if (previous.AcceptUntilUtc is not { } expires ||
+                expires <= previous.CreatedUtc ||
+                !identifiers.Add(previous.KeyId))
+            {
+                throw new CryptographicException(
+                    "NODIVRA | Invalid previous JWT key.");
+            }
+        }
+    }
+
+    // ==================================================
+    // PUBLIC KEYRING STARTUP VALIDATION
+    // ==================================================
+
+    public string ValidatePublicRing()
+    {
+        var ring = ReadRing()
+            ?? throw new CryptographicException(
+                "NODIVRA | JWT public keyring missing.");
+
+        using var verifier =
+            MLDsa.ImportMLDsaPublicKey(
+                MLDsaAlgorithm.MLDsa65,
+                ring.Current.PublicKey);
+
+        return ring.Current.KeyId;
+    }
+
 
     private void PublishRing(KeyRing ring)
     {
@@ -246,7 +425,7 @@ public sealed class NodivraPqcJwtKeyStore : IDisposable
     {
         KeyEntry current;
 
-        if (File.Exists(_legacyPrivatePath))
+        if (_isDevelopment && File.Exists(_legacyPrivatePath))
         {
             var seed = ProtectedData.Unprotect(
                 File.ReadAllBytes(_legacyPrivatePath),
@@ -301,7 +480,8 @@ public sealed class NodivraPqcJwtKeyStore : IDisposable
     // AUTOMATIC KEY ROTATION
     // ==================================================
 
-    public string? RotateIfDue()
+    public string? RotateIfDue(
+    bool allowInitialProvisioning = false)
     {
         if (!_signing)
         {
@@ -317,6 +497,14 @@ public sealed class NodivraPqcJwtKeyStore : IDisposable
 
             if (ring is null)
             {
+                if (!_isDevelopment &&
+                    !allowInitialProvisioning)
+                {
+                    throw new CryptographicException(
+                        "NODIVRA | Production JWT keyring missing. " +
+                        "Run the authorized JWT provisioning mode.");
+                }
+
                 ring = InitializeRing(now);
 
                 CleanupPrivateKeys(ring);
@@ -416,13 +604,21 @@ public sealed class NodivraPqcJwtKeyStore : IDisposable
             }
         }
 
-        // Remove legacy files only after successful migration.
+        // Legacy migration is only supported in Development.
 
-        if (File.Exists(_legacyPrivatePath))
-            File.Delete(_legacyPrivatePath);
+        if (_isDevelopment)
+        {
+            if (File.Exists(_legacyPrivatePath))
+            {
+                File.Delete(_legacyPrivatePath);
+            }
 
-        if (File.Exists(_legacyPublicPath))
-            File.Delete(_legacyPublicPath);
+            if (File.Exists(_legacyPublicPath))
+            {
+                File.Delete(_legacyPublicPath);
+            }
+        }
+
     }
 
     // ==================================================

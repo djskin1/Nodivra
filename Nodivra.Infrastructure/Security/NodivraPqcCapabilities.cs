@@ -5,10 +5,10 @@ namespace Nodivra.Infrastructure.Security;
 
 public static class NodivraPqcCapabilities
 {
+
     public static void Check(
         ILogger logger,
-        string component,
-        bool pqcJwtEnabled)
+        string component)
     {
         logger.LogInformation(
             "NODIVRA CRYPTO | Component: {Component}",
@@ -16,21 +16,19 @@ public static class NodivraPqcCapabilities
 
         logger.LogInformation(
             "NODIVRA CRYPTO | Active JWT algorithm: {Algorithm}",
-            NodivraCryptoPolicy.GetJwtAlgorithm(pqcJwtEnabled));
+            NodivraCryptoPolicy.PqcSignatureAlgorithm);
 
         logger.LogInformation(
             "NODIVRA CRYPTO | Operating system: {OS}",
             Environment.OSVersion.VersionString);
 
         TestMLDsa(logger);
+
         TestMLKem(logger);
 
         logger.LogInformation(
-            "NODIVRA CRYPTO | PQC authentication active: {Enabled}",
-            pqcJwtEnabled);
+            "NODIVRA CRYPTO | JWT policy: ML-DSA-65 only");
     }
-
-#pragma warning disable SYSLIB5006
 
     private static void TestMLDsa(ILogger logger)
     {
