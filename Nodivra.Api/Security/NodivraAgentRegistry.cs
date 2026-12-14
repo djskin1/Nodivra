@@ -12,10 +12,15 @@ public sealed class NodivraAgentRegistry
 {
     private readonly NodivraDbContext _database;
 
+    private readonly ILogger<NodivraAgentRegistry>
+        _logger;
+
     public NodivraAgentRegistry(
-        NodivraDbContext database)
+        NodivraDbContext database,
+        ILogger<NodivraAgentRegistry> logger)
     {
         _database = database;
+        _logger = logger;
     }
 
     private SqlConnection CreateConnection()
@@ -165,6 +170,52 @@ public sealed class NodivraAgentRegistry
         }
     }
 
+    private static bool VerifyPqcEnrollment(
+    AgentEnrollmentRequest request)
+    {
+        // Temporary compatibility with existing Agents.
+        // Previously registered PQC keys cannot be removed.
+
+        if (request.PqcPublicKey is null &&
+            request.PqcEnrollmentSignature is null)
+        {
+            return true;
+        }
+
+        if (request.PqcPublicKey is not
+            { Length: NodivraAgentPqcProtocol.PublicKeySize } ||
+            request.PqcEnrollmentSignature is not
+            { Length: NodivraAgentPqcProtocol.SignatureSize })
+        {
+            return false;
+        }
+
+        if (!MLDsa.IsSupported)
+            return false;
+
+        try
+        {
+            using var publicKey =
+                MLDsa.ImportMLDsaPublicKey(
+                    MLDsaAlgorithm.MLDsa65,
+                    request.PqcPublicKey);
+
+            var data =
+                request.GetPqcEnrollmentBinding();
+
+            return publicKey.VerifyData(
+                data,
+                request.PqcEnrollmentSignature);
+        }
+        catch (Exception ex) when (
+            ex is CryptographicException
+                or NotSupportedException
+                or ArgumentException)
+        {
+            return false;
+        }
+    }
+
 
     public async Task<bool> EnrollAsync(
         AgentEnrollmentRequest request,
@@ -186,6 +237,26 @@ public sealed class NodivraAgentRegistry
             return false;
         }
 
+        // Verify proof of possession before registration.
+
+        if (!VerifyPqcEnrollment(request))
+        {
+            _logger.LogWarning(
+                "NODIVRA PQC | Agent enrollment proof rejected | " +
+                "AgentId: {AgentId}",
+                request.AgentId);
+
+            return false;
+        }
+
+        var publicKey =
+            request.PqcPublicKey;
+
+        byte[]? pqcKeyId =
+            publicKey is null
+                ? null
+                : SHA256.HashData(publicKey);
+
         await using var connection =
             CreateConnection();
 
@@ -193,59 +264,123 @@ public sealed class NodivraAgentRegistry
 
         await using var command = new SqlCommand(
             """
-            UPDATE dbo.NodivraAgents
-            SET AgentId = @agentId,
-                KeyHash = @keyHash,
-                EnrollmentHash = NULL,
-                EnrollmentExpiresUtc = NULL,
-                RegisteredUtc = COALESCE(
-                    RegisteredUtc, SYSUTCDATETIME())
-            WHERE ComputerName = @computerName
-              AND IsActive = 1
-              AND
+        UPDATE dbo.NodivraAgents
+        SET AgentId = @agentId,
+
+            KeyHash = @keyHash,
+
+            EnrollmentHash = NULL,
+
+            EnrollmentExpiresUtc = NULL,
+
+            RegisteredUtc = COALESCE(
+                RegisteredUtc, SYSUTCDATETIME()),
+
+            PqcPublicKey = COALESCE(
+                PqcPublicKey, @publicKey),
+
+            PqcKeyId = COALESCE(
+                PqcKeyId, @pqcKeyId),
+
+            PqcKeyRegisteredUtc =
+                CASE
+                    WHEN @publicKey IS NOT NULL
+                    THEN COALESCE(
+                        PqcKeyRegisteredUtc,
+                        SYSUTCDATETIME())
+                    ELSE PqcKeyRegisteredUtc
+                END
+
+        WHERE ComputerName = @computerName
+          AND IsActive = 1
+
+          AND
+          (
               (
-                  (
-                      AgentId IS NULL
-                      AND EnrollmentHash = @enrollmentHash
-                      AND EnrollmentExpiresUtc > SYSUTCDATETIME()
-                  )
-                  OR
-                  (
-                      AgentId = @agentId
-                      AND KeyHash = @keyHash
-                  )
-              );
-            """,
+                  AgentId IS NULL
+                  AND EnrollmentHash = @enrollmentHash
+                  AND EnrollmentExpiresUtc >
+                      SYSUTCDATETIME()
+              )
+              OR
+              (
+                  AgentId = @agentId
+                  AND KeyHash = @keyHash
+              )
+          )
+
+          AND
+          (
+              PqcPublicKey IS NULL
+              OR
+              (
+                  PqcPublicKey = @publicKey
+                  AND PqcKeyId = @pqcKeyId
+              )
+          );
+        """,
             connection);
 
         command.Parameters.Add(
-            "@computerName", SqlDbType.NVarChar, 63)
-            .Value = computerName;
+            "@computerName",
+            SqlDbType.NVarChar,
+            63).Value = computerName;
 
         command.Parameters.Add(
-            "@agentId", SqlDbType.UniqueIdentifier)
+            "@agentId",
+            SqlDbType.UniqueIdentifier)
             .Value = request.AgentId;
 
         command.Parameters.Add(
-            "@keyHash", SqlDbType.Binary, 64)
-            .Value = keyHash;
+            "@keyHash",
+            SqlDbType.Binary,
+            64).Value = keyHash;
 
         command.Parameters.Add(
-            "@enrollmentHash", SqlDbType.Binary, 32)
-            .Value = (object?)enrollmentHash ?? DBNull.Value;
+            "@enrollmentHash",
+            SqlDbType.Binary,
+            32).Value =
+                (object?)enrollmentHash ?? DBNull.Value;
+
+        command.Parameters.Add(
+            "@publicKey",
+            SqlDbType.VarBinary,
+            NodivraAgentPqcProtocol.PublicKeySize)
+            .Value =
+                (object?)publicKey ?? DBNull.Value;
+
+        command.Parameters.Add(
+            "@pqcKeyId",
+            SqlDbType.Binary,
+            32).Value =
+                (object?)pqcKeyId ?? DBNull.Value;
 
         try
         {
-            return await command.ExecuteNonQueryAsync(
-                cancellationToken) == 1;
+            var registered =
+                await command.ExecuteNonQueryAsync(
+                    cancellationToken) == 1;
+
+            if (registered && pqcKeyId is not null)
+            {
+                _logger.LogInformation(
+                    "NODIVRA PQC | Agent ML-DSA-65 enrollment SUCCESS | " +
+                    "Computer: {Computer} | KeyId: {KeyId}",
+                    computerName,
+                    Convert.ToHexString(pqcKeyId));
+            }
+
+            return registered;
         }
         catch (SqlException ex)
             when (ex.Number is 2601 or 2627)
         {
-            // Agent-identiteit is al in gebruik.
+            // AgentId or PQC key already registered.
+
             return false;
         }
     }
+
 
     public async Task<string?> AuthenticateAsync(
         Guid agentId,

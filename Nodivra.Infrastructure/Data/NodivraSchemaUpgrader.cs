@@ -438,9 +438,60 @@ public static class NodivraSchemaUpgrader
                 CREATE UNIQUE INDEX IX_NodivraAgents_AgentId
                     ON dbo.NodivraAgents (AgentId)
                     WHERE AgentId IS NOT NULL;
+           
+            END;
+            """),
+
+        // ==============================================
+        // POST-QUANTUM AGENT ENROLLMENT
+        // ==============================================
+
+        new(
+            "20261214_001_AgentPqcEnrollment",
+            """
+            IF COL_LENGTH(
+                N'dbo.NodivraAgents',
+                N'PqcPublicKey') IS NULL
+            BEGIN
+                ALTER TABLE dbo.NodivraAgents
+                ADD PqcPublicKey varbinary(1952) NULL;
+            END;
+
+            IF COL_LENGTH(
+                N'dbo.NodivraAgents',
+                N'PqcKeyId') IS NULL
+            BEGIN
+                ALTER TABLE dbo.NodivraAgents
+                ADD PqcKeyId binary(32) NULL;
+            END;
+
+            IF COL_LENGTH(
+                N'dbo.NodivraAgents',
+                N'PqcKeyRegisteredUtc') IS NULL
+            BEGIN
+                ALTER TABLE dbo.NodivraAgents
+                ADD PqcKeyRegisteredUtc datetime2(0) NULL;
+            END;
+
+            IF NOT EXISTS
+            (
+                SELECT 1
+                FROM sys.indexes
+                WHERE object_id =
+                    OBJECT_ID(N'dbo.NodivraAgents')
+                  AND name = N'UX_NodivraAgents_PqcKeyId'
+            )
+            BEGIN
+                EXEC(N'
+                    CREATE UNIQUE INDEX
+                        UX_NodivraAgents_PqcKeyId
+                    ON dbo.NodivraAgents (PqcKeyId)
+                    WHERE PqcKeyId IS NOT NULL;
+                ');
             END;
             """)
     ];
+
 
     // ==================================================
     // APPLY USING EXISTING EF CORE DBCONTEXT

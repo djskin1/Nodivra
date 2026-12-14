@@ -37,6 +37,19 @@ public sealed class Worker : BackgroundService
         var identity =
             NodivraAgentIdentity.LoadOrCreate(_configuration);
 
+        using var pqcIdentity =
+            NodivraAgentPqcIdentity.LoadOrCreate(
+                _configuration,
+                identity.AgentId);
+
+        _logger.LogInformation(
+            "NODIVRA PQC | Agent algorithm: {Algorithm}",
+            NodivraAgentPqcProtocol.Algorithm);
+
+        _logger.LogInformation(
+            "NODIVRA PQC | Agent KeyId: {KeyId}",
+            pqcIdentity.GetKeyId());
+
         _logger.LogInformation(
             "NODIVRA Agent | Computer: {Computer} | Agent ID: {AgentId}",
             device.ComputerName,
@@ -77,6 +90,9 @@ public sealed class Worker : BackgroundService
                             AgentKey = identity.AgentKey,
                             EnrollmentToken = enrollmentToken
                         };
+
+                        pqcIdentity.AddEnrollmentProof(
+                            enrollmentRequest);
 
                         if (OperatingSystem.IsWindows() &&
                             _configuration["DOTNET_ENVIRONMENT"] == "Development" &&
