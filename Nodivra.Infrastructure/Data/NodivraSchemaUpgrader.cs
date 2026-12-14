@@ -489,9 +489,39 @@ public static class NodivraSchemaUpgrader
                     WHERE PqcKeyId IS NOT NULL;
                 ');
             END;
+            """),
+
+        // ==============================================
+        // POST-QUANTUM AGENT REPLAY PROTECTION
+        // ==============================================
+
+        new(
+            "20261214_002_AgentPqcReplayProtection",
+            """
+            IF OBJECT_ID(
+                N'dbo.NodivraAgentReplayNonces',
+                N'U'
+            ) IS NULL
+            BEGIN
+                CREATE TABLE dbo.NodivraAgentReplayNonces
+                (
+                    AgentId uniqueidentifier NOT NULL,
+
+                    Nonce binary(16) NOT NULL,
+
+                    ExpiresUnix bigint NOT NULL,
+
+                    CONSTRAINT PK_NodivraAgentReplayNonces
+                        PRIMARY KEY (AgentId, Nonce)
+                );
+
+                CREATE INDEX
+                    IX_NodivraAgentReplayNonces_Expires
+                ON dbo.NodivraAgentReplayNonces
+                    (AgentId, ExpiresUnix);
+            END;
             """)
     ];
-
 
     // ==================================================
     // APPLY USING EXISTING EF CORE DBCONTEXT

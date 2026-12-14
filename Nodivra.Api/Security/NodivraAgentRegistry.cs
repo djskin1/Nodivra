@@ -179,7 +179,7 @@ public sealed class NodivraAgentRegistry
         if (request.PqcPublicKey is null &&
             request.PqcEnrollmentSignature is null)
         {
-            return true;
+            return false;
         }
 
         if (request.PqcPublicKey is not
@@ -382,47 +382,270 @@ public sealed class NodivraAgentRegistry
     }
 
 
-    public async Task<string?> AuthenticateAsync(
-        Guid agentId,
-        string? agentKey,
-        CancellationToken cancellationToken)
+    public async Task<string?> AuthenticatePqcAsync(
+    Guid agentId,
+    byte[] keyId,
+    long timestamp,
+    byte[] nonce,
+    byte[] payloadHash,
+    byte[] signature,
+    CancellationToken cancellationToken)
     {
-        var suppliedHash = HashKey(agentKey, 64);
+        // ==============================================
+        // INPUT VALIDATION
+        // ==============================================
 
-        if (agentId == Guid.Empty || suppliedHash is null)
+        if (agentId == Guid.Empty ||
+            keyId.Length !=
+                NodivraAgentPqcProtocol.KeyIdSize ||
+            nonce.Length !=
+                NodivraAgentPqcProtocol.NonceSize ||
+            payloadHash.Length !=
+                NodivraAgentPqcProtocol.PayloadHashSize ||
+            signature.Length !=
+                NodivraAgentPqcProtocol.SignatureSize)
+        {
             return null;
+        }
+
+        if (!MLDsa.IsSupported)
+        {
+            return null;
+        }
+
+        var now =
+            DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+        if (!NodivraAgentPqcProtocol.IsTimestampValid(
+                timestamp,
+                now))
+        {
+            return null;
+        }
+
+        // ==============================================
+        // LOAD REGISTERED AGENT PUBLIC KEY
+        // ==============================================
 
         await using var connection =
             CreateConnection();
 
         await connection.OpenAsync(cancellationToken);
 
-        await using var command = new SqlCommand(
+        string computerName;
+
+        byte[] publicKey;
+
+        await using (var command = new SqlCommand(
             """
-            SELECT ComputerName, KeyHash
-            FROM dbo.NodivraAgents
+        SELECT ComputerName, PqcPublicKey
+        FROM dbo.NodivraAgents
+        WHERE AgentId = @agentId
+          AND IsActive = 1
+          AND PqcKeyId = @keyId
+          AND PqcPublicKey IS NOT NULL;
+        """,
+            connection))
+        {
+            command.Parameters.Add(
+                "@agentId",
+                SqlDbType.UniqueIdentifier)
+                .Value = agentId;
+
+            command.Parameters.Add(
+                "@keyId",
+                SqlDbType.Binary,
+                NodivraAgentPqcProtocol.KeyIdSize)
+                .Value = keyId;
+
+            await using var reader =
+                await command.ExecuteReaderAsync(
+                    cancellationToken);
+
+            if (!await reader.ReadAsync(
+                    cancellationToken))
+            {
+                return null;
+            }
+
+            computerName =
+                reader.GetString(0);
+
+            publicKey =
+                (byte[])reader["PqcPublicKey"];
+        }
+
+        if (publicKey.Length !=
+            NodivraAgentPqcProtocol.PublicKeySize)
+        {
+            return null;
+        }
+
+        // Verify that the stored KeyId matches the key.
+
+        var expectedKeyId =
+            SHA256.HashData(publicKey);
+
+        if (!CryptographicOperations.FixedTimeEquals(
+                expectedKeyId,
+                keyId))
+        {
+            return null;
+        }
+
+        // ==============================================
+        // VERIFY ML-DSA-65 SIGNATURE
+        // ==============================================
+
+        try
+        {
+            using var verifier =
+                MLDsa.ImportMLDsaPublicKey(
+                    MLDsaAlgorithm.MLDsa65,
+                    publicKey);
+
+            var signingData =
+                NodivraAgentPqcProtocol.CreateHeartbeatData(
+                    agentId,
+                    keyId,
+                    timestamp,
+                    nonce,
+                    payloadHash);
+
+            if (!verifier.VerifyData(
+                    signingData,
+                    signature))
+            {
+                return null;
+            }
+        }
+        catch (Exception ex) when (
+            ex is CryptographicException
+                or ArgumentException
+                or NotSupportedException)
+        {
+            return null;
+        }
+
+        // ==============================================
+        // ATOMIC REPLAY PROTECTION
+        // ==============================================
+
+        await using var replayCommand = new SqlCommand(
+            """
+        SET NOCOUNT ON;
+
+        DECLARE @now bigint =
+            DATEDIFF_BIG(
+                SECOND,
+                CONVERT(datetime2(0), '19700101', 112),
+                SYSUTCDATETIME()
+            );
+
+        INSERT INTO dbo.NodivraAgentReplayNonces
+        (
+            AgentId,
+            Nonce,
+            ExpiresUnix
+        )
+        SELECT
+            @agentId,
+            @nonce,
+            @timestamp + @clockSkew
+
+        FROM dbo.NodivraAgents
+
+        WHERE AgentId = @agentId
+          AND IsActive = 1
+          AND PqcKeyId = @keyId
+          AND PqcPublicKey = @publicKey
+          AND ComputerName = @computerName
+
+          AND @timestamp BETWEEN
+              (@now - @clockSkew)
+              AND
+              (@now + @clockSkew);
+
+        DECLARE @accepted int = @@ROWCOUNT;
+
+        IF @accepted = 1
+        BEGIN
+            DELETE FROM dbo.NodivraAgentReplayNonces
             WHERE AgentId = @agentId
-              AND IsActive = 1
-              AND KeyHash IS NOT NULL;
-            """,
+              AND ExpiresUnix <
+                  (@now - @retention);
+        END;
+
+        SELECT @accepted;
+        """,
             connection);
 
-        command.Parameters.Add(
-            "@agentId", SqlDbType.UniqueIdentifier)
+        replayCommand.Parameters.Add(
+            "@agentId",
+            SqlDbType.UniqueIdentifier)
             .Value = agentId;
 
-        await using var reader =
-            await command.ExecuteReaderAsync(
-                cancellationToken);
+        replayCommand.Parameters.Add(
+            "@keyId",
+            SqlDbType.Binary,
+            NodivraAgentPqcProtocol.KeyIdSize)
+            .Value = keyId;
 
-        if (!await reader.ReadAsync(cancellationToken))
+        replayCommand.Parameters.Add(
+            "@publicKey",
+            SqlDbType.VarBinary,
+            NodivraAgentPqcProtocol.PublicKeySize)
+            .Value = publicKey;
+
+        replayCommand.Parameters.Add(
+            "@computerName",
+            SqlDbType.NVarChar,
+            63).Value = computerName;
+
+        replayCommand.Parameters.Add(
+            "@nonce",
+            SqlDbType.Binary,
+            NodivraAgentPqcProtocol.NonceSize)
+            .Value = nonce;
+
+        replayCommand.Parameters.Add(
+            "@timestamp",
+            SqlDbType.BigInt)
+            .Value = timestamp;
+
+        replayCommand.Parameters.Add(
+            "@clockSkew",
+            SqlDbType.Int)
+            .Value =
+                NodivraAgentPqcProtocol
+                    .AllowedClockSkewSeconds;
+
+        replayCommand.Parameters.Add(
+            "@retention",
+            SqlDbType.Int)
+            .Value =
+                NodivraAgentPqcProtocol
+                    .ReplayRetentionSeconds;
+
+        try
+        {
+            var accepted = Convert.ToInt32(
+                await replayCommand.ExecuteScalarAsync(
+                    cancellationToken));
+
+            return accepted == 1
+                ? computerName
+                : null;
+        }
+        catch (SqlException ex)
+            when (ex.Number is 2601 or 2627)
+        {
+            _logger.LogWarning(
+                "NODIVRA PQC | Agent replay attack blocked | " +
+                "AgentId: {AgentId}",
+                agentId);
+
             return null;
-
-        var expectedHash = (byte[])reader["KeyHash"];
-
-        return CryptographicOperations.FixedTimeEquals(
-            expectedHash, suppliedHash)
-            ? reader.GetString(0)
-            : null;
+        }
     }
 }

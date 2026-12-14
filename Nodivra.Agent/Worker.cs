@@ -1,7 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
-using Nodivra.Shared;
 using System.Security.Cryptography;
+using System.Globalization;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using Nodivra.Shared;
 
 namespace Nodivra.Agent;
 
@@ -138,20 +141,106 @@ public sealed class Worker : BackgroundService
 
                     device.TimestampUtc = DateTimeOffset.UtcNow;
 
+                    // ==============================================
+                    // SERIALIZE HEARTBEAT
+                    // ==============================================
+
+                    var payload = JsonSerializer.SerializeToUtf8Bytes(
+                        device,
+                        new JsonSerializerOptions(
+                            JsonSerializerDefaults.Web));
+
+                    if (payload.Length >
+                        NodivraAgentPqcProtocol.MaxHeartbeatBytes)
+                    {
+                        _logger.LogError(
+                            "NODIVRA PQC | Heartbeat exceeds maximum size.");
+
+                        await Task.Delay(
+                            TimeSpan.FromSeconds(30),
+                            stoppingToken);
+
+                        continue;
+                    }
+
+                    // ==============================================
+                    // POST-QUANTUM SIGNING DATA
+                    // ==============================================
+
+                    var timestamp =
+                        device.TimestampUtc.ToUnixTimeSeconds();
+
+                    var nonce =
+                        RandomNumberGenerator.GetBytes(
+                            NodivraAgentPqcProtocol.NonceSize);
+
+                    var keyId =
+                        Convert.FromHexString(
+                            pqcIdentity.GetKeyId());
+
+                    var payloadHash =
+                        SHA512.HashData(payload);
+
+                    var signingData =
+                        NodivraAgentPqcProtocol.CreateHeartbeatData(
+                            identity.AgentId,
+                            keyId,
+                            timestamp,
+                            nonce,
+                            payloadHash);
+
+                    // ==============================================
+                    // ML-DSA-65 DIGITAL SIGNATURE
+                    // ==============================================
+
+                    var signature =
+                        pqcIdentity.Sign(signingData);
+
+                    // ==============================================
+                    // SECURED HTTP REQUEST
+                    // ==============================================
+
                     using var request =
                         new HttpRequestMessage(
                             HttpMethod.Post,
                             "api/agents/heartbeat");
 
                     request.Headers.Add(
-                        "X-Nodivra-Agent-Id",
-                        identity.AgentId.ToString());
+                        NodivraAgentPqcProtocol.AgentIdHeader,
+                        identity.AgentId.ToString("D"));
 
                     request.Headers.Add(
-                        "X-Nodivra-Agent-Token",
-                        identity.AgentKey);
+                        NodivraAgentPqcProtocol.AlgorithmHeader,
+                        NodivraAgentPqcProtocol.Algorithm);
 
-                    request.Content = JsonContent.Create(device);
+                    request.Headers.Add(
+                        NodivraAgentPqcProtocol.KeyIdHeader,
+                        Convert.ToHexString(keyId));
+
+                    request.Headers.Add(
+                        NodivraAgentPqcProtocol.TimestampHeader,
+                        timestamp.ToString(
+                            CultureInfo.InvariantCulture));
+
+                    request.Headers.Add(
+                        NodivraAgentPqcProtocol.NonceHeader,
+                        Convert.ToHexString(nonce));
+
+                    request.Headers.Add(
+                        NodivraAgentPqcProtocol.SignatureHeader,
+                        Convert.ToBase64String(signature));
+
+                    // Send exactly the bytes that were signed.
+
+                    request.Content =
+                        new ByteArrayContent(payload);
+
+                    request.Content.Headers.ContentType =
+                        new MediaTypeHeaderValue(
+                            "application/json")
+                        {
+                            CharSet = "utf-8"
+                        };
 
                     using var response =
                         await client.SendAsync(
@@ -161,9 +250,10 @@ public sealed class Worker : BackgroundService
                     if (response.IsSuccessStatusCode)
                     {
                         _logger.LogInformation(
-                            "Heartbeat verzonden: {Computer} | {Time}",
-                            device.ComputerName,
-                            device.TimestampUtc);
+                        "NODIVRA PQC | ML-DSA-65 HEARTBEAT SUCCESS | " +
+                        "Computer: {Computer} | Time: {Time}",
+                        device.ComputerName,
+                        device.TimestampUtc);
                     }
                     else if (response.StatusCode ==
                              HttpStatusCode.Unauthorized)
