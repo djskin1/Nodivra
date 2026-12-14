@@ -18,10 +18,33 @@ var builder = WebApplication.CreateBuilder(args);
 // NODIVRA TLS SECURITY POLICY
 // ======================================================
 
+
+var isDevelopment =
+    builder.Environment.IsDevelopment();
+
 var requireTls13 =
+    !isDevelopment ||
     builder.Configuration.GetValue<bool>(
         NodivraTlsPolicy.RequireTls13ConfigurationKey,
         NodivraTlsPolicy.DefaultRequireTls13);
+
+var requireHybridOnly =
+    !isDevelopment ||
+    builder.Configuration.GetValue<bool>(
+        NodivraWindowsTlsPolicy
+            .RequireHybridOnlyConfigurationKey,
+        false);
+
+await NodivraWindowsTlsPolicy.ValidateAsync(
+    requireTls13,
+    requireHybridPreferred: requireHybridOnly,
+    requireHybridOnly: requireHybridOnly,
+    writeLog: Console.WriteLine);
+
+NodivraTlsCertificatePolicy.ValidateConfiguration(
+    builder.Configuration,
+    isDevelopment,
+    Console.WriteLine);
 
 builder.WebHost.ConfigureKestrel(options =>
 {
@@ -30,9 +53,20 @@ builder.WebHost.ConfigureKestrel(options =>
         https.SslProtocols =
             NodivraTlsPolicy.GetProtocols(
                 requireTls13);
+
+        if (requireHybridOnly)
+        {
+            https.OnAuthenticate = (_, ssl) =>
+            {
+                ssl.EnabledSslProtocols =
+                    System.Security.Authentication
+                        .SslProtocols.Tls13;
+
+                ssl.AllowTlsResume = false;
+            };
+        }
     });
 });
-
 
 // ======================================================
 // NODIVRA JWT SIGNING KEY
@@ -110,7 +144,8 @@ builder.Services.AddHttpClient(
                 requireTls13,
                 message => logger.LogInformation(
                     "{TlsMessage}",
-                    message));
+                    message),
+                disableTlsResumption: requireHybridOnly);
         });
 
 

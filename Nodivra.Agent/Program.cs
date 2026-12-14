@@ -28,10 +28,29 @@ var builder =
 // NODIVRA TLS SECURITY POLICY
 // ==============================================
 
+var isDevelopment =
+    builder.Environment.IsDevelopment();
+
 var requireTls13 =
+    !isDevelopment ||
     builder.Configuration.GetValue<bool>(
         NodivraTlsPolicy.RequireTls13ConfigurationKey,
         NodivraTlsPolicy.DefaultRequireTls13);
+
+var requireHybridOnly =
+    builder.Configuration.GetValue<bool>(
+        NodivraWindowsTlsPolicy
+            .RequireHybridOnlyConfigurationKey,
+        false);
+
+var requireHybridPreferred =
+    !isDevelopment || requireHybridOnly;
+
+await NodivraWindowsTlsPolicy.ValidateAsync(
+    requireTls13,
+    requireHybridPreferred: requireHybridPreferred,
+    requireHybridOnly: requireHybridOnly,
+    writeLog: Console.WriteLine);
 
 Console.WriteLine(
     "NODIVRA TLS | Component: Nodivra.Agent");
@@ -80,7 +99,8 @@ builder.Services.AddHttpClient(
                 requireTls13,
                 message => logger.LogInformation(
                     "{TlsMessage}",
-                    message));
+                    message),
+                disableTlsResumption: requireHybridPreferred);
         });
 
 

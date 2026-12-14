@@ -65,9 +65,11 @@ public static class NodivraTlsPolicy
     // SECURE HTTP CLIENT HANDLER
     // ==================================================
 
+
     public static SocketsHttpHandler CreateApiHandler(
         bool requireTls13,
-        Action<string> writeLog)
+        Action<string> writeLog,
+        bool disableTlsResumption = false)
     {
         return new SocketsHttpHandler
         {
@@ -77,35 +79,51 @@ public static class NodivraTlsPolicy
                 new SslClientAuthenticationOptions
                 {
                     EnabledSslProtocols =
-                        GetProtocols(requireTls13)
-                },
+                        GetProtocols(requireTls13),
 
-            // Report the actual established connection.
+                    AllowTlsResume =
+                        !disableTlsResumption
+                },
 
             PlaintextStreamFilter =
                 (context, cancellationToken) =>
                 {
                     if (context.PlaintextStream
-                        is SslStream tls)
+                        is not SslStream tls)
                     {
-                        writeLog(
-                            "NODIVRA TLS | CONNECTION ESTABLISHED | " +
-                            $"Protocol: {tls.SslProtocol} | " +
-                            $"CipherSuite: {tls.NegotiatedCipherSuite}");
+                        if (requireTls13)
+                        {
+                            throw new AuthenticationException(
+                                "NODIVRA TLS | Unable to verify TLS connection.");
+                        }
 
                         writeLog(
-                            "NODIVRA TLS | Key exchange group: " +
-                            "Requires independent verification");
-                    }
-                    else
-                    {
-                        writeLog(
                             "NODIVRA TLS | Connection details unavailable.");
+
+                        return ValueTask.FromResult(
+                            context.PlaintextStream);
                     }
+
+                    if (requireTls13 &&
+                        tls.SslProtocol != SslProtocols.Tls13)
+                    {
+                        throw new AuthenticationException(
+                            "NODIVRA TLS | TLS 1.3 is required.");
+                    }
+
+                    writeLog(
+                        "NODIVRA TLS | CONNECTION ESTABLISHED | " +
+                        $"Protocol: {tls.SslProtocol} | " +
+                        $"CipherSuite: {tls.NegotiatedCipherSuite}");
+
+                    writeLog(
+                        "NODIVRA TLS | Negotiated key exchange group: " +
+                        "Independent verification required");
 
                     return ValueTask.FromResult(
                         context.PlaintextStream);
                 }
         };
     }
+
 }
