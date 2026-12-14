@@ -14,8 +14,105 @@ using System.ComponentModel;
 using System.Text.Json;
 using System.Security.Cryptography;
 
-var builder = WebApplication.CreateBuilder(args);
+// ======================================================
+// NODIVRA STARTUP MODE
+// ======================================================
 
+var initializeDatabase = args.Any(argument =>
+    string.Equals(
+        argument,
+        "--initialize-database",
+        StringComparison.OrdinalIgnoreCase) ||
+
+    string.Equals(
+        argument,
+        "--NodivraSetup:InitializeDatabase=true",
+        StringComparison.OrdinalIgnoreCase));
+
+var applicationArgs = args
+    .Where(argument =>
+        !string.Equals(
+            argument,
+            "--initialize-database",
+            StringComparison.OrdinalIgnoreCase) &&
+
+        !string.Equals(
+            argument,
+            "--NodivraSetup:InitializeDatabase=true",
+            StringComparison.OrdinalIgnoreCase))
+    .ToArray();
+
+var builder =
+    WebApplication.CreateBuilder(applicationArgs);
+
+// ======================================================
+// INSTALLED PRODUCTION CONFIGURATION
+// ======================================================
+
+if (!builder.Environment.IsDevelopment())
+{
+    var configurationPath =
+        NodivraDeploymentPaths.RequireConfigurationFile(
+            NodivraDeploymentPaths.Api);
+
+    NodivraServerConfiguration.Load(
+        builder.Configuration,
+        configurationPath,
+        isWeb: false,
+        databaseSetupOnly: initializeDatabase);
+
+    Console.WriteLine(
+        "NODIVRA DEPLOYMENT | Component: Api");
+
+    Console.WriteLine(
+        $"NODIVRA DEPLOYMENT | " +
+        $"Configuration: {configurationPath}");
+}
+else
+{
+    Console.WriteLine(
+        "NODIVRA DEPLOYMENT | Development configuration");
+}
+
+// ======================================================
+// DATABASE INSTALLATION / UPGRADE MODE
+// ======================================================
+
+if (initializeDatabase)
+{
+    using var loggerFactory =
+        LoggerFactory.Create(logging =>
+        {
+            logging.AddSimpleConsole();
+        });
+
+    var setupLogger =
+        loggerFactory.CreateLogger(
+            "Nodivra.DatabaseSetup");
+
+    var setupConnection =
+        builder.Configuration.GetConnectionString(
+            "NodivraDatabase");
+
+    if (string.IsNullOrWhiteSpace(setupConnection))
+    {
+        throw new InvalidOperationException(
+            "NODIVRA SQL | Setup database " +
+            "connection is missing.");
+    }
+
+    setupLogger.LogInformation(
+        "NODIVRA SETUP | Database installation started.");
+
+    await NodivraDatabaseInitializer.InitializeAsync(
+        setupConnection,
+        setupLogger);
+
+    setupLogger.LogInformation(
+        "NODIVRA SETUP | Database installation SUCCESS.");
+
+    return;
+}
 
 // ======================================================
 // NODIVRA TLS SECURITY POLICY
@@ -128,8 +225,9 @@ if (!string.IsNullOrWhiteSpace(connectionString))
 }
 else
 {
-    Console.WriteLine(
-        "NODIVRA SQL CHECK | Connectionstring ontbreekt");
+    throw new InvalidOperationException(
+        "NODIVRA SQL | Database connection string " +
+        "is missing.");
 }
 
 // ======================================================
@@ -474,11 +572,7 @@ if (app.Environment.IsDevelopment() &&
 // DATABASE INITIALIZATION
 // ======================================================
 
-var initializeDatabase =
-    app.Configuration.GetValue<bool>(
-        "NodivraSetup:InitializeDatabase");
-
-if (app.Environment.IsDevelopment() || initializeDatabase)
+if (app.Environment.IsDevelopment())
 {
     await NodivraDatabaseInitializer.InitializeAsync(
         connectionString
@@ -486,12 +580,14 @@ if (app.Environment.IsDevelopment() || initializeDatabase)
                 "Database configuration is missing."),
         app.Logger);
 }
-
-if (initializeDatabase)
+else
 {
-    return;
+    await NodivraDatabaseReadiness.ValidateAsync(
+        connectionString
+            ?? throw new InvalidOperationException(
+                "Database configuration is missing."),
+        app.Logger);
 }
-
 
 // ======================================================
 // DEVELOPMENT OPENAPI / DATABASE SETUP

@@ -6,6 +6,12 @@ public static class NodivraProfileSchemaUpgrader
 {
     private const string MigrationId = "20261122_001_UserPreferredLanguage";
 
+    internal static IEnumerable<string> RequiredMigrationIds =>
+    [
+        MigrationId,
+        "20261127_002_UserDisplayNameMode"
+    ];
+
     public static async Task ApplyAsync(SqlConnection connection, CancellationToken cancellationToken = default)
     {
         if (connection.State != System.Data.ConnectionState.Open)

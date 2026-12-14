@@ -13,11 +13,37 @@ using Nodivra.Shared;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// ======================================================
+// INSTALLED PRODUCTION CONFIGURATION
+// ======================================================
+
+if (!builder.Environment.IsDevelopment())
+{
+    var configurationPath =
+        NodivraDeploymentPaths.RequireConfigurationFile(
+            NodivraDeploymentPaths.Web);
+
+    NodivraServerConfiguration.Load(
+        builder.Configuration,
+        configurationPath,
+        isWeb: true);
+
+    Console.WriteLine(
+        "NODIVRA DEPLOYMENT | Component: Web");
+
+    Console.WriteLine(
+        $"NODIVRA DEPLOYMENT | " +
+        $"Configuration: {configurationPath}");
+}
+else
+{
+    Console.WriteLine(
+        "NODIVRA DEPLOYMENT | Development configuration");
+}
 
 // ======================================================
 // NODIVRA TLS SECURITY POLICY
 // ======================================================
-
 
 var isDevelopment =
     builder.Environment.IsDevelopment();
@@ -418,9 +444,17 @@ app.MapRazorComponents<App>()
 app.MapNodivraAuth();
 app.MapNodivraPasskeys();
 
-if(app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment())
 {
-    await NodivraDatabaseInitializer.InitializeAsync(nodivraConnection, app.Logger);
+    await NodivraDatabaseInitializer.InitializeAsync(
+        nodivraConnection,
+        app.Logger);
+}
+else
+{
+    await NodivraDatabaseReadiness.ValidateAsync(
+        nodivraConnection,
+        app.Logger);
 }
 
 try

@@ -26,6 +26,9 @@ public static class NodivraSchemaUpgrader
         string Id,
         string Sql);
 
+    internal static IEnumerable<string> RequiredMigrationIds =>
+    Migrations.Select(migration => migration.Id);
+
     private static readonly SchemaMigration[] Migrations =
     [
         // ==============================================

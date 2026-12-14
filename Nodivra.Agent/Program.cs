@@ -1,4 +1,3 @@
-
 using Nodivra.Agent;
 using Nodivra.Shared;
 
@@ -23,6 +22,97 @@ var builder =
         args.Where(a =>
             a != "--enroll" &&
             a != "--recover").ToArray());
+
+
+// ==============================================
+// INSTALLED PRODUCTION CONFIGURATION
+// ==============================================
+
+if (!builder.Environment.IsDevelopment())
+{
+    var configurationPath =
+        NodivraDeploymentPaths.RequireConfigurationFile(
+            NodivraDeploymentPaths.Agent);
+
+    builder.Configuration.AddJsonFile(
+        configurationPath,
+        optional: false,
+        reloadOnChange: false);
+
+    var provider =
+        ((IConfigurationRoot)builder.Configuration)
+            .Providers.Last();
+
+    // Require an explicit installed API address.
+    // Never use the development localhost default
+    // because production configuration is missing.
+
+    if (!provider.TryGet(
+            "Api:BaseUrl",
+            out var apiUrl) ||
+
+        string.IsNullOrWhiteSpace(apiUrl))
+    {
+        throw new InvalidOperationException(
+            "NODIVRA | Installed Agent API " +
+            "address is missing.");
+    }
+
+    var endpoint =
+        NodivraTlsPolicy.RequireHttpsUri(apiUrl);
+
+    if (endpoint.AbsolutePath != "/" ||
+        !string.IsNullOrEmpty(endpoint.Query) ||
+        !string.IsNullOrEmpty(endpoint.Fragment))
+    {
+        throw new InvalidOperationException(
+            "NODIVRA | Invalid production API origin.");
+    }
+
+    if (!string.IsNullOrWhiteSpace(
+            builder.Configuration[
+                "Agent:EnrollmentToken"]))
+    {
+        throw new InvalidOperationException(
+            "NODIVRA | Persistent enrollment tokens " +
+            "are not permitted in production configuration.");
+    }
+
+    var stateDirectory =
+        NodivraDeploymentPaths.GetStateDirectory(
+            NodivraDeploymentPaths.Agent);
+
+    if (!Directory.Exists(stateDirectory))
+    {
+        throw new InvalidOperationException(
+            "NODIVRA | Agent state directory " +
+            "has not been provisioned.");
+    }
+
+    builder.Configuration.AddInMemoryCollection(
+        new Dictionary<string, string?>
+        {
+            ["Agent:StateDirectory"] =
+                stateDirectory
+        });
+
+    Console.WriteLine(
+        "NODIVRA DEPLOYMENT | Component: Agent");
+
+    Console.WriteLine(
+        $"NODIVRA DEPLOYMENT | " +
+        $"Configuration: {configurationPath}");
+
+    Console.WriteLine(
+        $"NODIVRA DEPLOYMENT | " +
+        $"State directory: {stateDirectory}");
+}
+else
+{
+    Console.WriteLine(
+        "NODIVRA DEPLOYMENT | Development configuration");
+}
+
 
 // ==============================================
 // NODIVRA TLS SECURITY POLICY
