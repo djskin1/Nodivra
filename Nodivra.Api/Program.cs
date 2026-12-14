@@ -86,8 +86,21 @@ builder.Services.AddScoped<
 // USER AUTHENTICATION - JWT
 // ======================================================
 
-var jwtKeyBytes =
-    NodivraJwtKeyStore.Load(builder.Configuration, builder.Environment.IsDevelopment());
+var usePqcJwt = NodivraCryptoPolicy.UsePqcJwt(
+    builder.Environment.IsDevelopment());
+
+using var pqcJwtKeys = usePqcJwt
+    ? new NodivraPqcJwtKeyStore(signing: false)
+    : null;
+
+SecurityKey? symmetricJwtKey = usePqcJwt
+    ? null
+    : new SymmetricSecurityKey(
+        NodivraJwtKeyStore.Load(
+            builder.Configuration,
+            builder.Environment.IsDevelopment()));
+
+var pqcValidationLogged = 0;
 
 // ======================================================
 // AUTHENTICATION
@@ -98,6 +111,7 @@ builder.Services
     .AddJwtBearer(options =>
     {
         options.MapInboundClaims = false;
+
 
 
         options.TokenValidationParameters =
@@ -112,17 +126,33 @@ builder.Services
                 ValidateIssuerSigningKey = true,
 
                 ValidAlgorithms =
-                    new[] { NodivraCryptoPolicy.JwtAlgorithm },
+                    new[]
+                    {
+                NodivraCryptoPolicy.GetJwtAlgorithm(
+                    usePqcJwt)
+                    },
 
-                IssuerSigningKey =
-                    new SymmetricSecurityKey(jwtKeyBytes),
+                IssuerSigningKey = symmetricJwtKey,
 
                 ValidateLifetime = true,
                 RequireExpirationTime = true,
                 RequireSignedTokens = true,
 
-                ClockSkew = NodivraCryptoPolicy.JwtClockSkew
+                ClockSkew =
+                    NodivraCryptoPolicy.JwtClockSkew
             };
+
+        if (usePqcJwt)
+        {
+            options.TokenValidationParameters
+                .TryAllIssuerSigningKeys = false;
+
+            options.TokenValidationParameters
+                .IssuerSigningKeyResolver =
+                    (_, _, keyId, _) =>
+                        pqcJwtKeys!.Resolve(keyId);
+        }
+
 
 
         // Verify that JWT owner is still active.
@@ -184,6 +214,17 @@ builder.Services
                         hasRole);
 
                     context.Fail("User account is not active.");
+                }
+                else if (usePqcJwt &&
+                    Interlocked.Exchange(
+                     ref pqcValidationLogged, 1) == 0)
+                {
+                    var logger = context.HttpContext.RequestServices
+                        .GetRequiredService<ILoggerFactory>()
+                        .CreateLogger("Nodivra.JWT");
+
+                    logger.LogInformation(
+                        "NODIVRA PQC | ML-DSA-65 JWT VALIDATION SUCCESS");
                 }
             }
         };
@@ -271,8 +312,9 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     NodivraPqcCapabilities.Check(
-        app.Logger,
-        "Nodivra.Api");
+    app.Logger,
+    "Nodivra.Api",
+    usePqcJwt);
 }
 
 // ======================================================

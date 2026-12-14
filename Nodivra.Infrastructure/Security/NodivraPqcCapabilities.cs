@@ -8,7 +8,7 @@ public static class NodivraPqcCapabilities
 {
     public static void Check(
         ILogger logger,
-        string component)
+        string component, bool pqcJwtEnabled)
     {
         logger.LogInformation(
             "NODIVRA CRYPTO | Component: {Component}",
@@ -16,7 +16,7 @@ public static class NodivraPqcCapabilities
 
         logger.LogInformation(
             "NODIVRA CRYPTO | Active JWT algorithm: {Algorithm}",
-            NodivraCryptoPolicy.JwtAlgorithm);
+            NodivraCryptoPolicy.GetJwtAlgorithm(pqcJwtEnabled));
 
         logger.LogInformation(
             "NODIVRA CRYPTO | Operating system: {OS}",
@@ -27,7 +27,7 @@ public static class NodivraPqcCapabilities
 
         logger.LogInformation(
             "NODIVRA CRYPTO | PQC authentication active: {Enabled}",
-            NodivraCryptoPolicy.PqcAuthenticationEnabled);
+            pqcJwtEnabled);
     }
 
     // Experimental .NET PQC APIs:

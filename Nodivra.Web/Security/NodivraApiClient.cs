@@ -1,5 +1,4 @@
-﻿
-using System.IdentityModel.Tokens.Jwt;
+﻿using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
@@ -11,17 +10,21 @@ namespace Nodivra.Web.Security;
 public sealed class NodivraApiClient
 {
     private readonly IHttpClientFactory _factory;
-    private readonly AuthenticationStateProvider _authentication;
-    private readonly IConfiguration _configuration;
+
+    private readonly AuthenticationStateProvider
+        _authentication;
+
+    private readonly SigningCredentials
+        _credentials;
 
     public NodivraApiClient(
         IHttpClientFactory factory,
         AuthenticationStateProvider authentication,
-        IConfiguration configuration)
+        SigningCredentials credentials)
     {
         _factory = factory;
         _authentication = authentication;
-        _configuration = configuration;
+        _credentials = credentials;
     }
 
     public async Task<HttpClient> CreateAsync()
@@ -34,35 +37,14 @@ public sealed class NodivraApiClient
         if (principal.Identity?.IsAuthenticated != true)
             throw new UnauthorizedAccessException();
 
-        var userId =
-            principal.FindFirstValue(
-                ClaimTypes.NameIdentifier);
+        var userId = principal.FindFirstValue(
+            ClaimTypes.NameIdentifier);
 
-        if (!Guid.TryParse(userId, out _))
+        if (!Guid.TryParse(userId, out var id) ||
+            id == Guid.Empty)
+        {
             throw new UnauthorizedAccessException();
-
-        var configuredKey =
-            _configuration["Security:ApiJwtSigningKey"];
-
-        if (string.IsNullOrWhiteSpace(configuredKey))
-            throw new InvalidOperationException(
-                "API signing key is missing.");
-
-        var keyBytes =
-            Convert.FromBase64String(configuredKey);
-
-
-        if (keyBytes.Length < NodivraCryptoPolicy.JwtKeySizeBytes)
-            throw new InvalidOperationException(
-                "API signing key is too short.");
-
-        var signingKey =
-            new SymmetricSecurityKey(keyBytes);
-
-        var credentials =
-            new SigningCredentials(
-                signingKey,
-                NodivraCryptoPolicy.JwtAlgorithm);
+        }
 
         var now = DateTime.UtcNow;
 
@@ -72,13 +54,13 @@ public sealed class NodivraApiClient
             claims:
             [
                 new Claim(
-            JwtRegisteredClaimNames.Sub,
-            userId)
+                    JwtRegisteredClaimNames.Sub,
+                    userId!)
             ],
             notBefore: now,
-            expires: now.Add(NodivraCryptoPolicy.JwtLifetime),
-            signingCredentials: credentials);
-
+            expires: now.Add(
+                NodivraCryptoPolicy.JwtLifetime),
+            signingCredentials: _credentials);
 
         var serializedToken =
             new JwtSecurityTokenHandler()

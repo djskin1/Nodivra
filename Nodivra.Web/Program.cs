@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Infrastructure.Security;
 using Nodivra.Web.Components;
@@ -11,18 +12,28 @@ using Nodivra.Web.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Nodivra JWT Signing Key
+// ======================================================
+// NODIVRA JWT SIGNING KEY
+// ======================================================
 
-var jwtKeyBytes = NodivraJwtKeyStore.Load(builder.Configuration, builder.Environment.IsDevelopment());
+var usePqcJwt = NodivraCryptoPolicy.UsePqcJwt(
+    builder.Environment.IsDevelopment());
 
-try
-{
-    builder.Configuration["Security:ApiJwtSigningKey"] = Convert.ToBase64String(jwtKeyBytes);
-}
-finally
-{
-    System.Security.Cryptography.CryptographicOperations.ZeroMemory(jwtKeyBytes);
-}
+using var pqcJwtKeys = usePqcJwt
+    ? new NodivraPqcJwtKeyStore(signing: true)
+    : null;
+
+SecurityKey jwtSigningKey = usePqcJwt
+    ? pqcJwtKeys!.GetKey()
+    : new SymmetricSecurityKey(
+        NodivraJwtKeyStore.Load(
+            builder.Configuration,
+            builder.Environment.IsDevelopment()));
+
+builder.Services.AddSingleton(
+    new SigningCredentials(
+        jwtSigningKey,
+        NodivraCryptoPolicy.GetJwtAlgorithm(usePqcJwt)));
 
 // Language
 builder.Services.AddSingleton<UiCatalog>();
@@ -189,8 +200,9 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     NodivraPqcCapabilities.Check(
-        app.Logger,
-        "Nodivra.Web");
+    app.Logger,
+    "Nodivra.Web",
+    usePqcJwt);
 }
 
 // ======================================================
