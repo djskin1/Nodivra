@@ -257,6 +257,14 @@ public sealed class NodivraRolesController : ControllerBase
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
+        if (requestedCodes.Contains(
+        NodivraPermissions.AgentSecurityPage,
+        StringComparer.OrdinalIgnoreCase))
+        {
+            return BadRequest(
+                new ApiError("InvalidPermission"));
+        }
+
         var allPermissions = await _database.Permissions
             .ToListAsync(cancellationToken);
 

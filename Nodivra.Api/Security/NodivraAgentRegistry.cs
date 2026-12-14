@@ -262,65 +262,84 @@ public sealed partial class NodivraAgentRegistry
 
         await connection.OpenAsync(cancellationToken);
 
+
         await using var command = new SqlCommand(
             """
-        UPDATE dbo.NodivraAgents
-        SET AgentId = @agentId,
+            UPDATE dbo.NodivraAgents
 
-            KeyHash = @keyHash,
+            SET AgentId = @agentId,
 
-            EnrollmentHash = NULL,
+                KeyHash = @keyHash,
 
-            EnrollmentExpiresUtc = NULL,
+                EnrollmentHash = NULL,
 
-            RegisteredUtc = COALESCE(
-                RegisteredUtc, SYSUTCDATETIME()),
+                EnrollmentExpiresUtc = NULL,
 
-            PqcPublicKey = COALESCE(
-                PqcPublicKey, @publicKey),
+                RegisteredUtc = COALESCE(
+                    RegisteredUtc, SYSUTCDATETIME()),
 
-            PqcKeyId = COALESCE(
-                PqcKeyId, @pqcKeyId),
+                PqcPublicKey = COALESCE(
+                    PqcPublicKey, @publicKey),
 
-            PqcKeyRegisteredUtc =
-                CASE
-                    WHEN @publicKey IS NOT NULL
-                    THEN COALESCE(
-                        PqcKeyRegisteredUtc,
-                        SYSUTCDATETIME())
-                    ELSE PqcKeyRegisteredUtc
-                END
+                PqcKeyId = COALESCE(
+                    PqcKeyId, @pqcKeyId),
 
-        WHERE ComputerName = @computerName
-          AND IsActive = 1
+                PqcKeyRegisteredUtc =
+                    CASE
+                        WHEN @publicKey IS NOT NULL
+                        THEN COALESCE(
+                            PqcKeyRegisteredUtc,
+                            SYSUTCDATETIME())
+                        ELSE PqcKeyRegisteredUtc
+                    END
 
-          AND NOT EXISTS
-  (
-      SELECT 1
-      FROM dbo.NodivraAgentRetiredIdentities
+            WHERE ComputerName = @computerName
+              AND IsActive = 1
 
-      WHERE AgentId = @agentId
-         OR PqcKeyId = @pqcKeyId
-  )
-
-  AND NOT EXISTS
-  (
-      SELECT 1
-      FROM dbo.NodivraAgentPqcRotations
-      WHERE OldKeyId = @pqcKeyId
-  )
-
-          AND
-          (
-              PqcPublicKey IS NULL
-              OR
+              AND NOT EXISTS
               (
-                  PqcPublicKey = @publicKey
-                  AND PqcKeyId = @pqcKeyId
+                  SELECT 1
+                  FROM dbo.NodivraAgentRetiredIdentities
+
+                  WHERE AgentId = @agentId
+                     OR PqcKeyId = @pqcKeyId
               )
-          );
-        """,
+
+              AND NOT EXISTS
+              (
+                  SELECT 1
+                  FROM dbo.NodivraAgentPqcRotations
+
+                  WHERE OldKeyId = @pqcKeyId
+              )
+
+              AND
+              (
+                  (
+                      AgentId IS NULL
+                      AND EnrollmentHash = @enrollmentHash
+                      AND EnrollmentExpiresUtc >
+                          SYSUTCDATETIME()
+                  )
+                  OR
+                  (
+                      AgentId = @agentId
+                      AND KeyHash = @keyHash
+                  )
+              )
+
+              AND
+              (
+                  PqcPublicKey IS NULL
+                  OR
+                  (
+                      PqcPublicKey = @publicKey
+                      AND PqcKeyId = @pqcKeyId
+                  )
+              );
+            """,
             connection);
+
 
         command.Parameters.Add(
             "@computerName",
@@ -773,9 +792,38 @@ public sealed partial class NodivraAgentRegistry
                 WITH (UPDLOCK, HOLDLOCK)
 
             WHERE AgentId = @agentId
-              AND IsActive = 1
-              AND PqcPublicKey IS NOT NULL
-              AND PqcKeyId IS NOT NULL;
+                             AND IsActive = 1
+                             AND PqcKeyId = @oldKeyId
+                             AND PqcPublicKey = @oldPublicKey
+
+                             AND NOT EXISTS
+                             (
+                                 SELECT 1
+                                 FROM dbo.NodivraAgentRetiredIdentities
+                                 WHERE PqcKeyId = @newKeyId
+                             )
+
+                             AND NOT EXISTS
+                             (
+                                 SELECT 1
+                                 FROM dbo.NodivraAgentPqcRotations
+                                 WHERE OldKeyId = @newKeyId
+                             )
+
+                             AND NOT EXISTS
+                             (
+                                 SELECT 1
+                                 FROM dbo.NodivraAgentPqcRotations
+
+                                 WHERE AgentId = @agentId
+
+                                   AND
+                                   (
+                                       OldKeyId = @newKeyId
+                                       OR
+                                       NewKeyId = @newKeyId
+                                   )
+                             );
             """,
             connection,
             transaction))

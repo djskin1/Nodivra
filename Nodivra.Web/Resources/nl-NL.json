@@ -336,6 +336,7 @@
   "Roles.Preview.SavedRightsCount": "Opgeslagen rechten",
   "Roles.Preview.PagesCount": "Toegankelijke menupagina's",
   "Roles.Preview.UnsavedChanges": "Er zijn nog niet opgeslagen wijzigingen. Het menuvoorbeeld blijft de opgeslagen rechten tonen.",
+  "Roles.Permission.pages.devices.agentsecurity.view": "Agent-beveiliging bekijken en beheren (alleen Administrator)",
 
   "Common.Refresh": "Vernieuwen",
 

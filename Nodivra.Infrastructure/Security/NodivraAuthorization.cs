@@ -30,9 +30,21 @@ public sealed class NodivraGrantedAccess
 
     public bool Allows(string permission)
     {
-        return IsAuthenticated &&
-               (IsAdministrator ||
-                _permissions.Contains(permission));
+        if (!IsAuthenticated)
+            return false;
+
+        // Agent security is reserved for Administrators.
+
+        if (string.Equals(
+                permission,
+                NodivraPermissions.AgentSecurityPage,
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return IsAdministrator;
+        }
+
+        return IsAdministrator ||
+               _permissions.Contains(permission);
     }
 
     public bool AllowsAll(

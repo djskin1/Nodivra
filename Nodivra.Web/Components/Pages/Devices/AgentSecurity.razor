@@ -8,7 +8,7 @@
 @using Nodivra.Web.Localization
 @using Nodivra.Web.Security
 
-@attribute [Authorize]
+@attribute [Authorize(Policy = NodivraPermissions.AgentSecurityPage)]
 
 @inject NodivraApiClient Api
 @inject NodivraAccessService Access

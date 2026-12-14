@@ -42,14 +42,25 @@ if (!string.IsNullOrWhiteSpace(connectionString))
         new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(
             connectionString);
 
+
+    var windowsUser = "Not available";
+
+    if (OperatingSystem.IsWindows())
+    {
+        using var windowsIdentity =
+            System.Security.Principal.WindowsIdentity
+                .GetCurrent();
+
+        windowsUser = windowsIdentity.Name;
+    }
+
     Console.WriteLine(
         "NODIVRA SQL CHECK | " +
         $"Server: {sql.DataSource} | " +
         $"Database: {sql.InitialCatalog} | " +
         $"Windows Auth: {sql.IntegratedSecurity} | " +
-        $"Windows User: " +
-        System.Security.Principal.WindowsIdentity
-            .GetCurrent().Name);
+        $"Windows User: {windowsUser}");
+
 
     builder.Services.AddDbContext<NodivraDbContext>(
         options => options.UseSqlServer(connectionString));

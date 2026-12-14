@@ -4,6 +4,7 @@
 @using System.Linq
 @using Nodivra.Web.Localization
 @using Nodivra.Web.Security
+@using Nodivra.Infrastructure.Security
 
 @inject NodivraApiClient Api
 @inject IHttpClientFactory HttpClientFactory
@@ -268,7 +269,7 @@ else
                                         <input type="checkbox"
                                                class="form-check-input mt-1"
                                                checked="@selectedPermissions.Contains(permission.Code)"
-                                               disabled="@(IsAdministratorSelected || isBusy)"
+                                               disabled="@(IsAdministratorSelected || isBusy || permission.Code == NodivraPermissions.AgentSecurityPage)"
                                                @onchange="e => ChangePermission(permission.Code, e)" />
 
                                         <span>

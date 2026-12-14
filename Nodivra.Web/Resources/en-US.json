@@ -336,6 +336,7 @@
   "Roles.Preview.SavedRightsCount": "Saved permissions",
   "Roles.Preview.PagesCount": "Accessible menu pages",
   "Roles.Preview.UnsavedChanges": "There are unsaved changes. The menu preview continues to show the saved permissions.",
+  "Roles.Permission.pages.devices.agentsecurity.view": "View and manage Agent security (Administrator only)",
 
   "Common.Refresh": "Refresh",
 

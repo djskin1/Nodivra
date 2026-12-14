@@ -614,6 +614,35 @@ public static class NodivraSchemaUpgrader
                 ON dbo.NodivraAgentRetiredIdentities
                     (PqcKeyId);
             END;
+            """),
+
+         // ==============================================
+        // AGENT SECURITY PAGE PERMISSION
+        // ==============================================
+
+        new(
+            "20261214_005_AgentSecurityPermission",
+            """
+            IF NOT EXISTS
+            (
+                SELECT 1
+                FROM dbo.Permissions
+
+                WHERE Code =
+                    N'pages.devices.agentsecurity.view'
+            )
+            BEGIN
+                INSERT INTO dbo.Permissions
+                (
+                    Id,
+                    Code
+                )
+                VALUES
+                (
+                    NEWID(),
+                    N'pages.devices.agentsecurity.view'
+                );
+            END;
             """)
     ];
 

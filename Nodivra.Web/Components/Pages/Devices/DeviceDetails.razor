@@ -4,9 +4,11 @@
 @using System.Net.Http.Json
 @using System.Globalization
 @using Microsoft.AspNetCore.Components
+@using Microsoft.AspNetCore.Components.Authorization
 @using Nodivra.Shared
 @using Nodivra.Web.Localization
 @using Nodivra.Web.Security
+@using Nodivra.Infrastructure.Security
 
 @inject NodivraApiClient Api
 @inject NavigationManager Navigation
@@ -63,12 +65,20 @@
 
         @if (displayedDevice is not null)
         {
-            <a class="nd-btn"
-               href="@($"/devices/{Uri.EscapeDataString(ComputerName)}/agent-security")">
+            <AuthorizeView Policy="@NodivraPermissions.AgentSecurityPage">
 
-                @L["AgentSecurity.Title"]
+                <Authorized>
 
-            </a>
+                    <a class="nd-btn"
+                       href="@($"/devices/{Uri.EscapeDataString(ComputerName)}/agent-security")">
+
+                        @L["AgentSecurity.Title"]
+
+                    </a>
+
+                </Authorized>
+
+            </AuthorizeView>
 
             <button type="button"
                     class="btn btn-outline-danger"

@@ -56,6 +56,9 @@ public static class NodivraPermissions
     public const string DevicesManage =
         "devices.manage";
 
+    public const string AgentSecurityPage =
+    "pages.devices.agentsecurity.view";
+
     public const string DevicesDelete =
         "devices.delete";
 
@@ -264,6 +267,12 @@ public static class NodivraPermissions
             "Devices",
             "Apparaatdetails",
             "pages.devices.details.view"
+        ),
+
+        (
+            "Devices",
+            "Agent-beveiliging",
+            AgentSecurityPage
         ),
 
         // ==============================================
@@ -617,7 +626,8 @@ public static class NodivraPermissions
                     "RemoteAccess")
             .Where(page =>
                 page.Code !=
-                "pages.locations.departments.new.view")
+                    "pages.locations.departments.new.view" &&
+                page.Code != AgentSecurityPage)
             .Select(page => page.Code)
     ];
 

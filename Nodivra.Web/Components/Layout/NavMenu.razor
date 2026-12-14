@@ -394,10 +394,9 @@
                 ];
             }
 
-            if (segments.Length == 3 &&
-                segments[2].Equals(
-                    "assignment",
-                    StringComparison.OrdinalIgnoreCase))
+            if (segments.Length == 3 && segments[2].Equals(
+                "assignment",
+                StringComparison.OrdinalIgnoreCase))
             {
                 return
                 [
@@ -405,6 +404,17 @@
                     "devices.manage"
                 ];
             }
+
+            if (segments.Length == 3 &&
+                segments[2].Equals(
+                    "agent-security",
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                return
+                [
+                    "pages.devices.details.view",
+                    NodivraPermissions.AgentSecurityPage
+                ];
         }
 
         // Existing dynamic user edit routes.

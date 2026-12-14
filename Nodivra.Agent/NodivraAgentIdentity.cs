@@ -128,8 +128,15 @@ public sealed record NodivraAgentIdentity(
         }
     }
 
+
     private static NodivraAgentIdentity Load(string path)
     {
+        if (!OperatingSystem.IsWindows())
+        {
+            throw new PlatformNotSupportedException(
+                "Nodivra Agent requires Windows.");
+        }
+
         var bytes = ProtectedData.Unprotect(
             File.ReadAllBytes(path),
             null,
