@@ -28,6 +28,17 @@ public static class NodivraCryptoPolicy
 
     public const bool PqcAuthenticationEnabled = true;
 
+    // POST-QUANTUM KEY ROTATION
+
+    public static TimeSpan PqcKeyRotationInterval =>
+        TimeSpan.FromDays(30);
+
+    public static TimeSpan PqcKeyRotationCheckInterval =>
+        TimeSpan.FromSeconds(30);
+
+    public static TimeSpan PqcKeyOverlap =>
+        TimeSpan.FromMinutes(5);
+
     public static bool UsePqcJwt(bool isDevelopment)
     {
         return isDevelopment &&

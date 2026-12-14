@@ -102,6 +102,12 @@ SecurityKey? symmetricJwtKey = usePqcJwt
 
 var pqcValidationLogged = 0;
 
+var jwtHttpContextAccessor =
+    new HttpContextAccessor();
+
+builder.Services.AddSingleton<IHttpContextAccessor>(
+    jwtHttpContextAccessor);
+
 // ======================================================
 // AUTHENTICATION
 // ======================================================
@@ -142,18 +148,38 @@ builder.Services
                     NodivraCryptoPolicy.JwtClockSkew
             };
 
+
         if (usePqcJwt)
         {
             options.TokenValidationParameters
                 .TryAllIssuerSigningKeys = false;
 
             options.TokenValidationParameters
+                .CryptoProviderFactory =
+                    new CryptoProviderFactory
+                    {
+                        CacheSignatureProviders = false
+                    };
+
+            options.TokenValidationParameters
                 .IssuerSigningKeyResolver =
                     (_, _, keyId, _) =>
-                        pqcJwtKeys!.Resolve(keyId);
+                    {
+                        var context =
+                            jwtHttpContextAccessor.HttpContext;
+
+                        if (context is null)
+                        {
+                            return Array.Empty<SecurityKey>();
+                        }
+
+                        return pqcJwtKeys!.Resolve(
+                            keyId,
+                            resource =>
+                                context.Response.RegisterForDispose(
+                                    resource));
+                    };
         }
-
-
 
         // Verify that JWT owner is still active.
         options.Events = new JwtBearerEvents

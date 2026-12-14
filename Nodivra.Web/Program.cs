@@ -23,17 +23,34 @@ using var pqcJwtKeys = usePqcJwt
     ? new NodivraPqcJwtKeyStore(signing: true)
     : null;
 
-SecurityKey jwtSigningKey = usePqcJwt
-    ? pqcJwtKeys!.GetKey()
-    : new SymmetricSecurityKey(
+SigningCredentials? symmetricCredentials = null;
+
+if (usePqcJwt)
+{
+    // Initialize or migrate existing keys automatically.
+    pqcJwtKeys!.RotateIfDue();
+
+    builder.Services.AddSingleton(pqcJwtKeys!);
+
+    builder.Services.AddHostedService<
+        NodivraPqcKeyRotationService>();
+}
+else
+{
+    var symmetricKey = new SymmetricSecurityKey(
         NodivraJwtKeyStore.Load(
             builder.Configuration,
             builder.Environment.IsDevelopment()));
 
+    symmetricCredentials = new SigningCredentials(
+        symmetricKey,
+        NodivraCryptoPolicy.JwtAlgorithm);
+}
+
 builder.Services.AddSingleton(
-    new SigningCredentials(
-        jwtSigningKey,
-        NodivraCryptoPolicy.GetJwtAlgorithm(usePqcJwt)));
+    new NodivraJwtTokenIssuer(
+        pqcJwtKeys,
+        symmetricCredentials));
 
 // Language
 builder.Services.AddSingleton<UiCatalog>();
