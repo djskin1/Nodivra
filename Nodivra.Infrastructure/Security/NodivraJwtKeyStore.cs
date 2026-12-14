@@ -30,7 +30,7 @@ public static class NodivraJwtKeyStore
         if (isDevelopment && !File.Exists(path))
         {
             Directory.CreateDirectory(directory);
-            var key = RandomNumberGenerator.GetBytes(64);
+            var key = RandomNumberGenerator.GetBytes(NodivraCryptoPolicy.JwtKeySizeBytes);
             var temporaryPath = Path.Combine(directory, $"{Guid.NewGuid():N}.tmp");
             try
             {
@@ -72,7 +72,7 @@ public static class NodivraJwtKeyStore
 
     private static byte[] Validate(byte[] key)
     {
-        if (key.Length < 64)
+        if (key.Length < NodivraCryptoPolicy.JwtKeySizeBytes)
         {
             CryptographicOperations.ZeroMemory(key);
             throw new InvalidOperationException("Nodivra JWT signing key is too short.");

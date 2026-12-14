@@ -183,6 +183,17 @@ builder.Services.AddScoped<Nodivra.Infrastructure.Security.NodivraAuditService>(
 var app = builder.Build();
 
 // ======================================================
+// POST-QUANTUM CAPABILITY CHECK
+// ======================================================
+
+if (app.Environment.IsDevelopment())
+{
+    NodivraPqcCapabilities.Check(
+        app.Logger,
+        "Nodivra.Web");
+}
+
+// ======================================================
 // Security
 // ======================================================
 app.UseRouting();

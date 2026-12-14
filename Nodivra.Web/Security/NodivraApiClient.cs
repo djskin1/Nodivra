@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.IdentityModel.Tokens;
+using Nodivra.Infrastructure.Security;
 
 namespace Nodivra.Web.Security;
 
@@ -50,7 +51,8 @@ public sealed class NodivraApiClient
         var keyBytes =
             Convert.FromBase64String(configuredKey);
 
-        if (keyBytes.Length < 64)
+
+        if (keyBytes.Length < NodivraCryptoPolicy.JwtKeySizeBytes)
             throw new InvalidOperationException(
                 "API signing key is too short.");
 
@@ -60,22 +62,23 @@ public sealed class NodivraApiClient
         var credentials =
             new SigningCredentials(
                 signingKey,
-                SecurityAlgorithms.HmacSha512);
+                NodivraCryptoPolicy.JwtAlgorithm);
 
         var now = DateTime.UtcNow;
 
         var token = new JwtSecurityToken(
-            issuer: "Nodivra.Web",
-            audience: "Nodivra.Api",
+            issuer: NodivraCryptoPolicy.JwtIssuer,
+            audience: NodivraCryptoPolicy.JwtAudience,
             claims:
             [
                 new Claim(
-                    JwtRegisteredClaimNames.Sub,
-                    userId)
+            JwtRegisteredClaimNames.Sub,
+            userId)
             ],
             notBefore: now,
-            expires: now.AddMinutes(2),
+            expires: now.Add(NodivraCryptoPolicy.JwtLifetime),
             signingCredentials: credentials);
+
 
         var serializedToken =
             new JwtSecurityTokenHandler()

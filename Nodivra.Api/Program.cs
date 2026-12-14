@@ -99,25 +99,31 @@ builder.Services
     {
         options.MapInboundClaims = false;
 
+
         options.TokenValidationParameters =
             new TokenValidationParameters
             {
                 ValidateIssuer = true,
-                ValidIssuer = "Nodivra.Web",
+                ValidIssuer = NodivraCryptoPolicy.JwtIssuer,
 
                 ValidateAudience = true,
-                ValidAudience = "Nodivra.Api",
+                ValidAudience = NodivraCryptoPolicy.JwtAudience,
 
                 ValidateIssuerSigningKey = true,
-                ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha512 },
+
+                ValidAlgorithms =
+                    new[] { NodivraCryptoPolicy.JwtAlgorithm },
+
                 IssuerSigningKey =
                     new SymmetricSecurityKey(jwtKeyBytes),
 
                 ValidateLifetime = true,
                 RequireExpirationTime = true,
+                RequireSignedTokens = true,
 
-                ClockSkew = TimeSpan.FromSeconds(15)
+                ClockSkew = NodivraCryptoPolicy.JwtClockSkew
             };
+
 
         // Verify that JWT owner is still active.
         options.Events = new JwtBearerEvents
@@ -257,6 +263,17 @@ builder.Services
 // ======================================================
 
 var app = builder.Build();
+
+// ======================================================
+// POST-QUANTUM CAPABILITY CHECK
+// ======================================================
+
+if (app.Environment.IsDevelopment())
+{
+    NodivraPqcCapabilities.Check(
+        app.Logger,
+        "Nodivra.Api");
+}
 
 // ======================================================
 // DATABASE CONNECTION TEST
