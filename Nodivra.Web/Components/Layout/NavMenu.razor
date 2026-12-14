@@ -212,8 +212,8 @@
     [
         new("Nav.Devices", "devices",
         [
-            new("Nav.AllDevices", "/devices",
-                Permission: "pages.devices.all.view"),
+        new("Nav.AllDevices", "/devices",
+            Permission: "pages.devices.all.view"),
 
             new("Nav.DevicesByDepartment", "/devices/by-department",
                 Permission: "pages.devices.department.view"),
@@ -226,7 +226,7 @@
 
             new("Nav.AgentVersions", "/devices/agent-versions",
                 Permission: "pages.devices.agentversions.view")
-        ], true),
+    ], true),
 
         new("Nav.Reporting", "reports",
         [
@@ -386,7 +386,7 @@
             if (segments.Length == 2)
             {
                 return
-                [
+                    [
                     "pages.devices.details.view",
                     "devices.view",
                     "inventory.view",
@@ -399,7 +399,7 @@
                 StringComparison.OrdinalIgnoreCase))
             {
                 return
-                [
+                    [
                     "pages.devices.details.view",
                     "devices.manage"
                 ];
@@ -411,10 +411,11 @@
                     StringComparison.OrdinalIgnoreCase))
             {
                 return
-                [
+                    [
                     "pages.devices.details.view",
                     NodivraPermissions.AgentSecurityPage
                 ];
+            }
         }
 
         // Existing dynamic user edit routes.

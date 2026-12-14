@@ -191,21 +191,6 @@ public sealed class NodivraMfaService
             NodivraTotp.GenerateQrDataUrl(
                 user.UserName,
                 secret));
-
-        // Only store the encrypted secret.
-        mfa.PendingSecretProtected =
-            _secretProtector.Protect(secret);
-
-        mfa.PendingExpiresUtc =
-            DateTimeOffset.UtcNow.AddMinutes(10);
-
-        await db.SaveChangesAsync();
-
-        return new NodivraMfaSetup(
-            secret,
-            NodivraTotp.GenerateQrDataUrl(
-                user.UserName,
-                secret));
     }
 
     // ==============================================
