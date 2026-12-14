@@ -73,6 +73,29 @@ public sealed class Worker : BackgroundService
             {
                 try
                 {
+                    // ==============================================
+                    // RECOVER INTERRUPTED KEY ROTATION
+                    // ==============================================
+
+                    if (pqcIdentity.HasPendingRotation)
+                    {
+                        var recovered =
+                            await pqcIdentity.TryRotateAsync(
+                                client,
+                                _logger,
+                                allowNewRotation: false,
+                                cancellationToken: stoppingToken);
+
+                        if (!recovered)
+                        {
+                            await Task.Delay(
+                                TimeSpan.FromSeconds(
+                                    Random.Shared.Next(30, 46)),
+                                stoppingToken);
+
+                            continue;
+                        }
+                    }
                     if (!enrolled)
                     {
                         var enrollmentToken =
@@ -250,10 +273,23 @@ public sealed class Worker : BackgroundService
                     if (response.IsSuccessStatusCode)
                     {
                         _logger.LogInformation(
-                        "NODIVRA PQC | ML-DSA-65 HEARTBEAT SUCCESS | " +
-                        "Computer: {Computer} | Time: {Time}",
-                        device.ComputerName,
-                        device.TimestampUtc);
+                            "NODIVRA PQC | ML-DSA-65 HEARTBEAT SUCCESS | " +
+                            "Computer: {Computer} | Time: {Time}",
+                            device.ComputerName,
+                            device.TimestampUtc);
+
+                        // ==============================================
+                        // AUTOMATIC POST-QUANTUM KEY ROTATION
+                        // ==============================================
+
+                        if (pqcIdentity.IsRotationDue())
+                        {
+                            await pqcIdentity.TryRotateAsync(
+                                client,
+                                _logger,
+                                allowNewRotation: true,
+                                cancellationToken: stoppingToken);
+                        }
                     }
                     else if (response.StatusCode ==
                              HttpStatusCode.Unauthorized)

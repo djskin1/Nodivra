@@ -569,6 +569,49 @@ app.MapPost(
     })
     .AllowAnonymous();
 
+
+// ======================================================
+// POST-QUANTUM AGENT KEY ROTATION
+// ======================================================
+
+app.MapPost(
+    NodivraAgentPqcRotationProtocol.RotationPath,
+    async Task<IResult> (
+        AgentPqcRotationRequest request,
+        NodivraAgentRegistry registry,
+        HttpContext context,
+        CancellationToken cancellationToken) =>
+    {
+        if (!context.Request.IsHttps)
+        {
+            return Results.StatusCode(403);
+        }
+
+        if (context.Request.QueryString.HasValue)
+        {
+            return Results.BadRequest();
+        }
+
+        var rotated =
+            await registry.RotatePqcKeyAsync(
+                request,
+                cancellationToken);
+
+        context.Response.Headers.CacheControl =
+            "no-store";
+
+        if (!rotated)
+        {
+            return Results.Unauthorized();
+        }
+
+        return Results.NoContent();
+    })
+    .WithMetadata(
+        new Microsoft.AspNetCore.Mvc
+            .RequestSizeLimitAttribute(32 * 1024))
+    .AllowAnonymous();
+
 // ======================================================
 // DEVICE STORAGE
 // ======================================================

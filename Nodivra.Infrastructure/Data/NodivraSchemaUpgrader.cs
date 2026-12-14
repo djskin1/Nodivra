@@ -520,6 +520,40 @@ public static class NodivraSchemaUpgrader
                 ON dbo.NodivraAgentReplayNonces
                     (AgentId, ExpiresUnix);
             END;
+            """),
+
+        // ==============================================
+        // POST-QUANTUM AGENT KEY ROTATION
+        // ==============================================
+
+        new(
+            "20261214_003_AgentPqcKeyRotation",
+            """
+            IF OBJECT_ID(
+                N'dbo.NodivraAgentPqcRotations',
+                N'U'
+            ) IS NULL
+            BEGIN
+                CREATE TABLE dbo.NodivraAgentPqcRotations
+                (
+                    AgentId uniqueidentifier NOT NULL,
+
+                    OldKeyId binary(32) NOT NULL,
+
+                    NewKeyId binary(32) NOT NULL,
+
+                    OldPublicKey varbinary(1952) NOT NULL,
+
+                    RotatedUtc datetime2(0) NOT NULL
+                        DEFAULT SYSUTCDATETIME(),
+
+                    CONSTRAINT PK_NodivraAgentPqcRotations
+                        PRIMARY KEY (AgentId, OldKeyId),
+
+                    CONSTRAINT UQ_NodivraAgentPqcRotations_NewKey
+                        UNIQUE (AgentId, NewKeyId)
+                );
+            END;
             """)
     ];
 

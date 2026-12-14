@@ -648,4 +648,402 @@ public sealed class NodivraAgentRegistry
             return null;
         }
     }
+
+
+    // ==================================================
+    // POST-QUANTUM AGENT KEY ROTATION
+    // ==================================================
+
+#pragma warning disable SYSLIB5006
+
+    private static bool VerifyRotationSignature(
+        byte[] publicKey,
+        byte[] signingData,
+        byte[] signature)
+    {
+        try
+        {
+            using var verifier =
+                MLDsa.ImportMLDsaPublicKey(
+                    MLDsaAlgorithm.MLDsa65,
+                    publicKey);
+
+            return verifier.VerifyData(
+                signingData,
+                signature);
+        }
+        catch (Exception ex) when (
+            ex is CryptographicException
+                or ArgumentException
+                or NotSupportedException)
+        {
+            return false;
+        }
+    }
+
+    public async Task<bool> RotatePqcKeyAsync(
+        AgentPqcRotationRequest request,
+        CancellationToken cancellationToken)
+    {
+        // ==============================================
+        // VALIDATE ROTATION REQUEST
+        // ==============================================
+
+        if (!MLDsa.IsSupported ||
+            request.AgentId == Guid.Empty ||
+            request.OldKeyId is not
+            { Length: NodivraAgentPqcProtocol.KeyIdSize } ||
+            request.NewPublicKey is not
+            { Length: NodivraAgentPqcProtocol.PublicKeySize } ||
+            request.OldSignature is not
+            { Length: NodivraAgentPqcProtocol.SignatureSize } ||
+            request.NewSignature is not
+            { Length: NodivraAgentPqcProtocol.SignatureSize })
+        {
+            return false;
+        }
+
+        var now =
+            DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+
+        if (!NodivraAgentPqcProtocol.IsTimestampValid(
+                request.Timestamp,
+                now))
+        {
+            return false;
+        }
+
+        var newKeyId =
+            SHA256.HashData(
+                request.NewPublicKey);
+
+        if (CryptographicOperations.FixedTimeEquals(
+                request.OldKeyId,
+                newKeyId))
+        {
+            return false;
+        }
+
+        var signingData =
+            NodivraAgentPqcRotationProtocol
+                .CreateRotationData(
+                    request.AgentId,
+                    request.OldKeyId,
+                    request.NewPublicKey,
+                    request.Timestamp);
+
+        // Verify possession of the new private key.
+
+        if (!VerifyRotationSignature(
+                request.NewPublicKey,
+                signingData,
+                request.NewSignature))
+        {
+            return false;
+        }
+
+        // ==============================================
+        // START DATABASE TRANSACTION
+        // ==============================================
+
+        await using var connection =
+            CreateConnection();
+
+        await connection.OpenAsync(
+            cancellationToken);
+
+        await using var transaction =
+            (SqlTransaction)
+                await connection.BeginTransactionAsync(
+                    IsolationLevel.ReadCommitted,
+                    cancellationToken);
+
+        byte[] currentPublicKey;
+
+        byte[] currentKeyId;
+
+        // Lock the current Agent registration to prevent
+        // simultaneous changes to its key.
+
+        await using (var command = new SqlCommand(
+            """
+            SELECT PqcPublicKey, PqcKeyId
+            FROM dbo.NodivraAgents
+                WITH (UPDLOCK, HOLDLOCK)
+
+            WHERE AgentId = @agentId
+              AND IsActive = 1
+              AND PqcPublicKey IS NOT NULL
+              AND PqcKeyId IS NOT NULL;
+            """,
+            connection,
+            transaction))
+        {
+            command.Parameters.Add(
+                "@agentId",
+                SqlDbType.UniqueIdentifier)
+                .Value = request.AgentId;
+
+            await using var reader =
+                await command.ExecuteReaderAsync(
+                    cancellationToken);
+
+            if (!await reader.ReadAsync(
+                    cancellationToken))
+            {
+                return false;
+            }
+
+            currentPublicKey =
+                (byte[])reader["PqcPublicKey"];
+
+            currentKeyId =
+                (byte[])reader["PqcKeyId"];
+        }
+
+        if (currentPublicKey.Length !=
+                NodivraAgentPqcProtocol.PublicKeySize ||
+            !CryptographicOperations.FixedTimeEquals(
+                SHA256.HashData(currentPublicKey),
+                currentKeyId))
+        {
+            return false;
+        }
+
+        // ==============================================
+        // RECOVER A PREVIOUSLY COMPLETED ROTATION
+        // ==============================================
+
+        if (CryptographicOperations.FixedTimeEquals(
+                currentKeyId,
+                newKeyId))
+        {
+            if (!CryptographicOperations.FixedTimeEquals(
+                    currentPublicKey,
+                    request.NewPublicKey))
+            {
+                return false;
+            }
+
+            await using var receiptCommand =
+                new SqlCommand(
+                    """
+                    SELECT OldPublicKey
+                    FROM dbo.NodivraAgentPqcRotations
+
+                    WHERE AgentId = @agentId
+                      AND OldKeyId = @oldKeyId
+                      AND NewKeyId = @newKeyId;
+                    """,
+                    connection,
+                    transaction);
+
+            receiptCommand.Parameters.Add(
+                "@agentId",
+                SqlDbType.UniqueIdentifier)
+                .Value = request.AgentId;
+
+            receiptCommand.Parameters.Add(
+                "@oldKeyId",
+                SqlDbType.Binary,
+                32).Value = request.OldKeyId;
+
+            receiptCommand.Parameters.Add(
+                "@newKeyId",
+                SqlDbType.Binary,
+                32).Value = newKeyId;
+
+            var result =
+                await receiptCommand.ExecuteScalarAsync(
+                    cancellationToken);
+
+            if (result is not byte[] oldPublicKey)
+                return false;
+
+            if (!CryptographicOperations.FixedTimeEquals(
+                    SHA256.HashData(oldPublicKey),
+                    request.OldKeyId))
+            {
+                return false;
+            }
+
+            if (!VerifyRotationSignature(
+                    oldPublicKey,
+                    signingData,
+                    request.OldSignature))
+            {
+                return false;
+            }
+
+            await transaction.CommitAsync(
+                cancellationToken);
+
+            _logger.LogInformation(
+                "NODIVRA PQC | Previous Agent rotation confirmed | " +
+                "AgentId: {AgentId} | KeyId: {KeyId}",
+                request.AgentId,
+                Convert.ToHexString(newKeyId));
+
+            return true;
+        }
+
+        // ==============================================
+        // VERIFY THE CURRENT PRIVATE KEY
+        // ==============================================
+
+        if (!CryptographicOperations.FixedTimeEquals(
+                currentKeyId,
+                request.OldKeyId))
+        {
+            return false;
+        }
+
+        if (!VerifyRotationSignature(
+                currentPublicKey,
+                signingData,
+                request.OldSignature))
+        {
+            return false;
+        }
+
+        // ==============================================
+        // RECHECK TIMESTAMP BEFORE CHANGING THE KEY
+        // ==============================================
+
+        if (!NodivraAgentPqcProtocol.IsTimestampValid(
+                request.Timestamp,
+                DateTimeOffset.UtcNow.ToUnixTimeSeconds()))
+        {
+            return false;
+        }
+
+        // ==============================================
+        // UPDATE REGISTERED PUBLIC KEY
+        // ==============================================
+
+        await using var rotationCommand =
+            new SqlCommand(
+                """
+                SET NOCOUNT ON;
+
+                UPDATE dbo.NodivraAgents
+
+                SET PqcPublicKey = @newPublicKey,
+
+                    PqcKeyId = @newKeyId,
+
+                    PqcKeyRegisteredUtc =
+                        SYSUTCDATETIME()
+
+                WHERE AgentId = @agentId
+                  AND IsActive = 1
+                  AND PqcKeyId = @oldKeyId
+                  AND PqcPublicKey = @oldPublicKey
+
+                  AND NOT EXISTS
+                  (
+                      SELECT 1
+                      FROM dbo.NodivraAgentPqcRotations
+
+                      WHERE AgentId = @agentId
+
+                        AND
+                        (
+                            OldKeyId = @newKeyId
+                            OR
+                            NewKeyId = @newKeyId
+                        )
+                  );
+
+                IF @@ROWCOUNT = 1
+                BEGIN
+                    INSERT INTO
+                        dbo.NodivraAgentPqcRotations
+                    (
+                        AgentId,
+                        OldKeyId,
+                        NewKeyId,
+                        OldPublicKey
+                    )
+                    VALUES
+                    (
+                        @agentId,
+                        @oldKeyId,
+                        @newKeyId,
+                        @oldPublicKey
+                    );
+
+                    SELECT 1;
+                END
+                ELSE
+                BEGIN
+                    SELECT 0;
+                END;
+                """,
+                connection,
+                transaction);
+
+        rotationCommand.Parameters.Add(
+            "@agentId",
+            SqlDbType.UniqueIdentifier)
+            .Value = request.AgentId;
+
+        rotationCommand.Parameters.Add(
+            "@oldKeyId",
+            SqlDbType.Binary,
+            32).Value = request.OldKeyId;
+
+        rotationCommand.Parameters.Add(
+            "@newKeyId",
+            SqlDbType.Binary,
+            32).Value = newKeyId;
+
+        rotationCommand.Parameters.Add(
+            "@oldPublicKey",
+            SqlDbType.VarBinary,
+            NodivraAgentPqcProtocol.PublicKeySize)
+            .Value = currentPublicKey;
+
+        rotationCommand.Parameters.Add(
+            "@newPublicKey",
+            SqlDbType.VarBinary,
+            NodivraAgentPqcProtocol.PublicKeySize)
+            .Value = request.NewPublicKey;
+
+        try
+        {
+            var accepted = Convert.ToInt32(
+                await rotationCommand.ExecuteScalarAsync(
+                    cancellationToken));
+
+            if (accepted != 1)
+            {
+                return false;
+            }
+
+            await transaction.CommitAsync(
+                cancellationToken);
+
+            _logger.LogInformation(
+                "NODIVRA PQC | AGENT KEY ROTATION SUCCESS | " +
+                "AgentId: {AgentId} | " +
+                "Old KeyId: {OldKeyId} | " +
+                "New KeyId: {NewKeyId}",
+                request.AgentId,
+                Convert.ToHexString(request.OldKeyId),
+                Convert.ToHexString(newKeyId));
+
+            return true;
+        }
+        catch (SqlException ex)
+            when (ex.Number is 2601 or 2627)
+        {
+            _logger.LogWarning(
+                "NODIVRA PQC | Duplicate Agent key rotation rejected | " +
+                "AgentId: {AgentId}",
+                request.AgentId);
+
+            return false;
+        }
+    }
 }
