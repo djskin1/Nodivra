@@ -259,43 +259,55 @@ if (OperatingSystem.IsWindows() &&
             builder.Configuration);
 
 
-    // ==============================================
-    // SECURE NODIVRA API CONNECTION
-    // ==============================================
+// ==============================================
+// SECURE NODIVRA API CONNECTION
+// ==============================================
 
-    builder.Services.AddHttpClient(
-        "NodivraApi",
-        client =>
+var productionApiOrigin =
+    isDevelopment
+        ? null
+        : NodivraTlsPolicy.RequireProductionApiOrigin(
+            builder.Configuration["Api:BaseUrl"]);
+
+builder.Services.AddHttpClient(
+    "NodivraApi",
+    client =>
+    {
+        client.BaseAddress =
+            productionApiOrigin ??
+            NodivraTlsPolicy.RequireHttpsUri(
+                builder.Configuration["Api:BaseUrl"]);
+
+        client.Timeout =
+            TimeSpan.FromSeconds(10);
+    })
+
+    .ConfigurePrimaryHttpMessageHandler(
+        services =>
         {
-            client.BaseAddress =
-                NodivraTlsPolicy.RequireHttpsUri(
-                    builder.Configuration["Api:BaseUrl"]);
+            var logger = services
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("Nodivra.Tls");
 
-            client.Timeout =
-                TimeSpan.FromSeconds(10);
-        })
+            return NodivraTlsPolicy.CreateApiHandler(
+                requireTls13,
 
-        .ConfigurePrimaryHttpMessageHandler(
-            services =>
-            {
-                var logger = services
-                    .GetRequiredService<ILoggerFactory>()
-                    .CreateLogger("Nodivra.Tls");
+                message => logger.LogInformation(
+                    "{TlsMessage}",
+                    message),
 
-                return NodivraTlsPolicy.CreateApiHandler(
-                    requireTls13,
-                    message => logger.LogInformation(
-                        "{TlsMessage}",
-                        message),
-                    disableTlsResumption: requireHybridPreferred);
-            });
+                disableTlsResumption:
+                    requireHybridPreferred,
 
+                productionApiOrigin:
+                    productionApiOrigin);
+        });
 
-    // ==============================================
-    // AUTOMATIC AGENT STARTUP
-    // ==============================================
+// ==============================================
+// AUTOMATIC AGENT STARTUP
+// ==============================================
 
-    builder.Services.AddHostedService<Worker>();
+builder.Services.AddHostedService<Worker>();
 
 
     // ==============================================

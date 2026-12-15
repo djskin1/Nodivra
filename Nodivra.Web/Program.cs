@@ -411,11 +411,18 @@ builder.Services.AddScoped<Nodivra.Web.Services.NodivraUsersService>();
 // SECURE NODIVRA API CONNECTION
 // ======================================================
 
+var productionApiOrigin =
+    isDevelopment
+        ? null
+        : NodivraTlsPolicy.RequireProductionApiOrigin(
+            builder.Configuration["Api:BaseUrl"]);
+
 builder.Services.AddHttpClient(
     "NodivraApi",
     client =>
     {
         client.BaseAddress =
+            productionApiOrigin ??
             NodivraTlsPolicy.RequireHttpsUri(
                 builder.Configuration["Api:BaseUrl"]);
 
@@ -432,13 +439,17 @@ builder.Services.AddHttpClient(
 
             return NodivraTlsPolicy.CreateApiHandler(
                 requireTls13,
+
                 message => logger.LogInformation(
                     "{TlsMessage}",
                     message),
-                disableTlsResumption: requireHybridOnly);
+
+                disableTlsResumption:
+                    requireHybridOnly,
+
+                productionApiOrigin:
+                    productionApiOrigin);
         });
-
-
 
 // ======================================================
 // NODIVRA WEB DATABASE
