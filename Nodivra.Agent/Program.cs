@@ -68,10 +68,6 @@ if (OperatingSystem.IsWindows() &&
 // ==============================================
 // INSTALLED PRODUCTION CONFIGURATION
 // ==============================================
-
-if (!builder.Environment.IsDevelopment())
-{
-
     if (!builder.Environment.IsDevelopment())
     {
         if (!OperatingSystem.IsWindows())
@@ -427,4 +423,3 @@ if (!builder.Environment.IsDevelopment())
     using var application = builder.Build();
 
     await application.RunAsync();
-}
