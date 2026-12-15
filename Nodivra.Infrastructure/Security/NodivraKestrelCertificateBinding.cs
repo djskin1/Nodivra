@@ -1,4 +1,4 @@
-﻿
+﻿using System.Diagnostics;
 using System.Net;
 using System.Security.Authentication;
 using System.Security.Cryptography;
@@ -15,7 +15,14 @@ public sealed class NodivraKestrelCertificateBinding
 {
     private readonly object _sync = new();
 
-    private X509Certificate2? _certificate;
+    private sealed record CertificateState(
+        X509Certificate2 Certificate,
+        long ValidatedAt,
+        bool IsTrusted);
+
+    private CertificateState? _active;
+
+    private string? _certificateDnsName;
 
     private readonly List<X509Certificate2>
         _retiredCertificates = new();
@@ -23,6 +30,10 @@ public sealed class NodivraKestrelCertificateBinding
     private bool _disposed;
 
     private const int MaxRetiredCertificates = 16;
+
+    private static readonly TimeSpan
+        MaximumValidationAge =
+            TimeSpan.FromMinutes(15);
 
     // ==================================================
     // INITIALIZE VALIDATED PRODUCTION CERTIFICATE
@@ -37,10 +48,19 @@ public sealed class NodivraKestrelCertificateBinding
             ObjectDisposedException.ThrowIf(
                 _disposed, this);
 
-            if (_certificate is not null)
+            if (_active is not null)
             {
                 throw new InvalidOperationException(
                     "NODIVRA TLS | Certificate already initialized.");
+            }
+
+            var dnsName =
+                configuration["Tls:CertificateDnsName"]?.Trim();
+
+            if (string.IsNullOrWhiteSpace(dnsName))
+            {
+                throw new InvalidOperationException(
+                    "NODIVRA TLS | Certificate DNS name missing.");
             }
 
             var certificate =
@@ -49,9 +69,14 @@ public sealed class NodivraKestrelCertificateBinding
                         configuration,
                         writeLog);
 
+            _certificateDnsName = dnsName;
+
             Volatile.Write(
-                ref _certificate,
-                certificate);
+                ref _active,
+                new CertificateState(
+                    certificate,
+                    Stopwatch.GetTimestamp(),
+                    true));
 
             writeLog(
                 "NODIVRA TLS | Kestrel certificate SHA-256: " +
@@ -75,17 +100,80 @@ public sealed class NodivraKestrelCertificateBinding
             ObjectDisposedException.ThrowIf(
                 _disposed, this);
 
-            var certificate = _certificate
+            var current = _active
                 ?? throw new InvalidOperationException(
                     "NODIVRA TLS | Certificate not initialized.");
 
             return
             (
-                certificate.GetCertHashString(
+                current.Certificate.GetCertHashString(
                     HashAlgorithmName.SHA256),
 
-                certificate.NotAfter.ToUniversalTime()
+                current.Certificate.NotAfter
+                    .ToUniversalTime()
             );
+        }
+    }
+
+    // ==================================================
+    // PERIODIC ACTIVE CERTIFICATE VALIDATION
+    // ==================================================
+
+    public void RevalidateActiveCertificate(
+        Action<string> writeLog)
+    {
+        lock (_sync)
+        {
+            ObjectDisposedException.ThrowIf(
+                _disposed, this);
+
+            var current = _active
+                ?? throw new InvalidOperationException(
+                    "NODIVRA TLS | Certificate not initialized.");
+
+            try
+            {
+                var dnsName = _certificateDnsName
+                    ?? throw new InvalidOperationException(
+                        "NODIVRA TLS | Certificate DNS name missing.");
+
+                NodivraTlsCertificatePolicy
+                    .ValidateCertificate(
+                        current.Certificate,
+                        dnsName,
+                        writeLog);
+
+                Volatile.Write(
+                    ref _active,
+                    new CertificateState(
+                        current.Certificate,
+                        Stopwatch.GetTimestamp(),
+                        true));
+            }
+            catch
+            {
+                // Fail closed after a failed validation.
+                // Keep the certificate object available
+                // for a later revalidation or replacement.
+
+                Volatile.Write(
+                    ref _active,
+                    current with
+                    {
+                        IsTrusted = false
+                    });
+
+                throw;
+            }
+
+            if (!current.IsTrusted)
+            {
+                writeLog(
+                    "NODIVRA TLS | CERTIFICATE TRUST RESTORED");
+            }
+
+            writeLog(
+                "NODIVRA TLS | ACTIVE CERTIFICATE REVALIDATION SUCCESS");
         }
     }
 
@@ -110,12 +198,12 @@ public sealed class NodivraKestrelCertificateBinding
             ObjectDisposedException.ThrowIf(
                 _disposed, this);
 
-            var current = _certificate
+            var current = _active
                 ?? throw new InvalidOperationException(
                     "NODIVRA TLS | Certificate not initialized.");
 
             var currentFingerprint =
-                current.GetCertHashString(
+                current.Certificate.GetCertHashString(
                     HashAlgorithmName.SHA256);
 
             if (string.Equals(
@@ -123,8 +211,6 @@ public sealed class NodivraKestrelCertificateBinding
                     approvedFingerprint,
                     StringComparison.OrdinalIgnoreCase))
             {
-                // The approved certificate is already active.
-
                 return false;
             }
 
@@ -134,6 +220,19 @@ public sealed class NodivraKestrelCertificateBinding
                 throw new InvalidOperationException(
                     "NODIVRA TLS | Certificate retention limit " +
                     "reached. Controlled service restart required.");
+            }
+
+            var configuredDnsName =
+                configuration["Tls:CertificateDnsName"]?.Trim();
+
+            if (!string.Equals(
+                    configuredDnsName,
+                    _certificateDnsName,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException(
+                    "NODIVRA TLS | Runtime certificate DNS " +
+                    "changes are not permitted.");
             }
 
             writeLog(
@@ -150,33 +249,35 @@ public sealed class NodivraKestrelCertificateBinding
 
             try
             {
-                // Prevent replacement with an older or
-                // shorter-lived certificate.
-
                 if (replacement.NotAfter.ToUniversalTime() <=
-                    current.NotAfter.ToUniversalTime())
+                    current.Certificate.NotAfter.ToUniversalTime())
                 {
                     throw new CryptographicException(
                         "NODIVRA TLS | Replacement certificate " +
                         "must have a later expiration date.");
                 }
 
-                // Retain the previous certificate object.
-                // Existing TLS handshakes may still reference it.
+                var replacementState =
+                    new CertificateState(
+                        replacement,
+                        Stopwatch.GetTimestamp(),
+                        true);
 
-                _retiredCertificates.Add(current);
+                // Keep previous certificate objects alive
+                // while TLS connections may reference them.
 
-                // Publish the replacement for new connections.
+                _retiredCertificates.Add(
+                    current.Certificate);
 
                 Volatile.Write(
-                    ref _certificate,
-                    replacement);
+                    ref _active,
+                    replacementState);
 
                 activated = true;
 
                 writeLog(
-                    $"NODIVRA TLS | Previous SHA-256: " +
-                    $"{currentFingerprint}");
+                    "NODIVRA TLS | Previous SHA-256: " +
+                    currentFingerprint);
 
                 writeLog(
                     "NODIVRA TLS | New SHA-256: " +
@@ -203,16 +304,34 @@ public sealed class NodivraKestrelCertificateBinding
     }
 
     // ==================================================
-    // RETURN ONLY THE VALIDATED CERTIFICATE
+    // RETURN ONLY A CURRENTLY TRUSTED CERTIFICATE
     // ==================================================
 
     private X509Certificate2 GetCertificate()
     {
-        var certificate =
-            Volatile.Read(ref _certificate)
+        var current =
+            Volatile.Read(ref _active)
 
             ?? throw new AuthenticationException(
                 "NODIVRA TLS | No validated server certificate.");
+
+        if (!current.IsTrusted)
+        {
+            throw new AuthenticationException(
+                "NODIVRA TLS | Active server certificate " +
+                "is no longer trusted.");
+        }
+
+        if (Stopwatch.GetElapsedTime(
+                current.ValidatedAt) >=
+            MaximumValidationAge)
+        {
+            throw new AuthenticationException(
+                "NODIVRA TLS | Certificate validation " +
+                "has exceeded its maximum age.");
+        }
+
+        var certificate = current.Certificate;
 
         var now = DateTime.UtcNow;
 
@@ -336,9 +455,12 @@ public sealed class NodivraKestrelCertificateBinding
 
             _disposed = true;
 
-            Interlocked.Exchange(
-                ref _certificate,
-                null)?.Dispose();
+            var current =
+                Interlocked.Exchange(
+                    ref _active,
+                    null);
+
+            current?.Certificate.Dispose();
 
             foreach (var certificate
                 in _retiredCertificates)

@@ -225,7 +225,7 @@ public static class NodivraTlsCertificatePolicy
     // CERTIFICATE SECURITY CHECKS
     // ==================================================
 
-    private static void ValidateCertificate(
+    internal static void ValidateCertificate(
         X509Certificate2 certificate,
         string dnsName,
         Action<string> writeLog)

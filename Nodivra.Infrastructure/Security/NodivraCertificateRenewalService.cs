@@ -77,6 +77,8 @@ public sealed class NodivraCertificateRenewalService
             while (await timer.WaitForNextTickAsync(
                        stoppingToken))
             {
+                CheckActiveCertificate();
+
                 CheckRenewal();
 
                 CheckExpiration();
@@ -86,6 +88,33 @@ public sealed class NodivraCertificateRenewalService
             when (stoppingToken.IsCancellationRequested)
         {
             // Normal service shutdown.
+        }
+    }
+
+    // ==================================================
+    // PERIODIC ACTIVE CERTIFICATE TRUST VALIDATION
+    // ==================================================
+
+    private void CheckActiveCertificate()
+    {
+        try
+        {
+            _binding.RevalidateActiveCertificate(
+                message => _logger.LogDebug(
+                    "{TlsMessage}",
+                    message));
+
+            _logger.LogInformation(
+                "NODIVRA TLS | ACTIVE CERTIFICATE TRUST SUCCESS");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogCritical(
+                ex,
+
+                "NODIVRA TLS | ACTIVE CERTIFICATE TRUST FAILED. " +
+                "New TLS handshakes are blocked until " +
+                "certificate trust is restored.");
         }
     }
 
