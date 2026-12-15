@@ -3,6 +3,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Nodivra.Shared;
 
@@ -413,6 +414,29 @@ public static class NodivraProductionLayout
             requireNew: true);
     }
 
+
+    // ==================================================
+    // REQUIRE PRIVILEGED CONFIGURATION WRITER
+    // ==================================================
+
+    private static void RequireConfigurationWriter()
+    {
+        using var identity =
+            WindowsIdentity.GetCurrent();
+
+        var principal =
+            new WindowsPrincipal(identity);
+
+        if (!identity.IsSystem &&
+            !principal.IsInRole(
+                WindowsBuiltInRole.Administrator))
+        {
+            throw new UnauthorizedAccessException(
+                "NODIVRA ACL | Configuration changes require " +
+                "an elevated Administrator or SYSTEM.");
+        }
+    }
+
     // ==================================================
     // WRITE INITIAL COMPONENT CONFIGURATION
     // ==================================================
@@ -421,6 +445,25 @@ public static class NodivraProductionLayout
         string component,
         string json)
     {
+        RequireConfigurationWriter();
+
+        PublishConfiguration(
+            component,
+            json,
+            replaceExisting: false);
+    }
+
+    // ==================================================
+    // SECURE CONFIGURATION PUBLICATION
+    // ==================================================
+
+    private static void PublishConfiguration(
+        string component,
+        string json,
+        bool replaceExisting)
+    {
+        RequireConfigurationWriter();
+
         using var document =
             JsonDocument.Parse(json);
 
@@ -431,32 +474,295 @@ public static class NodivraProductionLayout
                 "Invalid Nodivra configuration.");
         }
 
+        var root =
+            NodivraDeploymentPaths.GetProductionRoot();
+
         var path =
             NodivraDeploymentPaths
                 .GetConfigurationFile(component);
 
+        var directory =
+            Path.GetDirectoryName(path)!;
+
         ValidateDirectory(
-            Path.GetDirectoryName(path)!,
+            root,
             ContainerSecurity());
 
-        var file = new FileInfo(path);
+        ValidateDirectory(
+            directory,
+            ContainerSecurity());
 
-        using var stream =
-            FileSystemAclExtensions.Create(
-                file,
-                FileMode.CreateNew,
-                FileSystemRights.FullControl,
-                FileShare.None,
-                4096,
-                FileOptions.WriteThrough,
-                ConfigurationSecurity(component));
+        if (replaceExisting)
+        {
+            ValidateConfigurationFile(component);
+        }
+        else if (File.Exists(path))
+        {
+            throw new InvalidOperationException(
+                "NODIVRA | Existing configuration " +
+                "must not be overwritten.");
+        }
 
-        var content =
-            Encoding.UTF8.GetBytes(json);
+        var temporaryPath =
+            Path.Combine(
+                directory,
+                $".{Path.GetFileName(path)}." +
+                $"{Guid.NewGuid():N}.tmp");
 
-        stream.Write(content);
+        var temporaryCreated = false;
 
-        stream.Flush(flushToDisk: true);
+        try
+        {
+            var temporaryFile =
+                new FileInfo(temporaryPath);
+
+            using (var stream =
+                FileSystemAclExtensions.Create(
+                    temporaryFile,
+                    FileMode.CreateNew,
+                    FileSystemRights.FullControl,
+                    FileShare.None,
+                    4096,
+                    FileOptions.WriteThrough,
+                    ConfigurationSecurity(component)))
+            {
+                temporaryCreated = true;
+
+                var content =
+                    Encoding.UTF8.GetBytes(json);
+
+                stream.Write(content);
+
+                stream.Flush(flushToDisk: true);
+            }
+
+            // Verify the temporary file before publication.
+
+            var security =
+                temporaryFile.GetAccessControl(
+                    AccessControlSections.Access |
+                    AccessControlSections.Owner);
+
+            ValidateSecurity(
+                security,
+                ConfigurationSecurity(component),
+                temporaryPath);
+
+            // Publish the completed file in the same directory.
+            // Never truncate the active configuration file.
+
+            File.Move(
+                temporaryPath,
+                path,
+                overwrite: replaceExisting);
+
+            temporaryCreated = false;
+
+            ValidateConfigurationFile(component);
+
+            Console.WriteLine(
+                $"NODIVRA CONFIG | {component} " +
+                "configuration publication SUCCESS");
+        }
+        finally
+        {
+            if (temporaryCreated &&
+                File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
+    }
+
+    // ==================================================
+    // CERTIFICATE FINGERPRINT VALIDATION
+    // ==================================================
+
+    private static string NormalizeCertificateFingerprint(
+        string? fingerprint,
+        bool allowEmpty = false)
+    {
+        var value =
+            fingerprint?.Trim() ?? string.Empty;
+
+        if (allowEmpty &&
+            value.Length == 0)
+        {
+            return string.Empty;
+        }
+
+        if (value.Length != 64 ||
+            !value.All(Uri.IsHexDigit))
+        {
+            throw new ArgumentException(
+                "NODIVRA TLS | Invalid SHA-256 " +
+                "certificate fingerprint.");
+        }
+
+        return value.ToUpperInvariant();
+    }
+
+    // ==================================================
+    // STAGE CERTIFICATE REPLACEMENT
+    // ==================================================
+
+    public static void StageCertificateReplacement(
+        string component,
+        string expectedCommittedFingerprint,
+        string replacementFingerprint)
+    {
+        var committed =
+            NormalizeCertificateFingerprint(
+                expectedCommittedFingerprint);
+
+        var replacement =
+            NormalizeCertificateFingerprint(
+                replacementFingerprint);
+
+        if (committed == replacement)
+        {
+            throw new InvalidOperationException(
+                "NODIVRA TLS | Replacement certificate " +
+                "is already committed.");
+        }
+
+        UpdateCertificateAuthorization(
+            component,
+            expectedCommitted: committed,
+            expectedPending: string.Empty,
+            newCommitted: committed,
+            newPending: replacement);
+    }
+
+    // ==================================================
+    // FINISH OR CANCEL CERTIFICATE REPLACEMENT
+    // ==================================================
+
+    public static void FinishCertificateReplacement(
+        string component,
+        string expectedCommittedFingerprint,
+        string expectedReplacementFingerprint,
+        bool commitReplacement)
+    {
+        var committed =
+            NormalizeCertificateFingerprint(
+                expectedCommittedFingerprint);
+
+        var replacement =
+            NormalizeCertificateFingerprint(
+                expectedReplacementFingerprint);
+
+        UpdateCertificateAuthorization(
+            component,
+            expectedCommitted: committed,
+            expectedPending: replacement,
+            newCommitted: commitReplacement
+                ? replacement
+                : committed,
+            newPending: string.Empty);
+    }
+
+    // ==================================================
+    // CONTROLLED CERTIFICATE AUTHORIZATION UPDATE
+    // ==================================================
+
+    private static void UpdateCertificateAuthorization(
+        string component,
+        string expectedCommitted,
+        string expectedPending,
+        string newCommitted,
+        string newPending)
+    {
+        RequireConfigurationWriter();
+
+        if (component is not
+            (NodivraDeploymentPaths.Api or
+             NodivraDeploymentPaths.Web))
+        {
+            throw new ArgumentException(
+                "NODIVRA TLS | Invalid server component.");
+        }
+
+        ValidateConfigurationFile(component);
+
+        var path =
+            NodivraDeploymentPaths
+                .GetConfigurationFile(component);
+
+        // Serialize cooperating privileged writers.
+        // The configuration directory already prevents
+        // service accounts from creating or changing files.
+
+        var lockPath =
+            path + ".certificate-update.lock";
+
+        using var updateLock =
+            new FileStream(
+                lockPath,
+                FileMode.OpenOrCreate,
+                FileAccess.ReadWrite,
+                FileShare.None);
+
+        ValidateConfigurationFile(component);
+
+        var configuration =
+            JsonNode.Parse(
+                File.ReadAllText(path),
+                new JsonNodeOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                }) as JsonObject
+
+            ?? throw new InvalidOperationException(
+                "NODIVRA | Invalid installed configuration.");
+
+        var tls =
+            configuration["Tls"] as JsonObject
+
+            ?? throw new InvalidOperationException(
+                "NODIVRA TLS | TLS configuration missing.");
+
+        var currentCommitted =
+            NormalizeCertificateFingerprint(
+                tls["CertificateSha256"]?.GetValue<string>());
+
+        var currentPending =
+            NormalizeCertificateFingerprint(
+                tls["PendingCertificateSha256"]
+                    ?.GetValue<string>(),
+                allowEmpty: true);
+
+        // Reject stale or conflicting update requests.
+
+        if (currentCommitted != expectedCommitted ||
+            currentPending != expectedPending)
+        {
+            throw new InvalidOperationException(
+                "NODIVRA TLS | Certificate authorization " +
+                "has changed. Reload the current state.");
+        }
+
+        tls["CertificateSha256"] =
+            newCommitted;
+
+        tls["PendingCertificateSha256"] =
+            newPending;
+
+        var json =
+            configuration.ToJsonString(
+                new JsonSerializerOptions
+                {
+                    WriteIndented = true
+                });
+
+        PublishConfiguration(
+            component,
+            json,
+            replaceExisting: true);
+
+        Console.WriteLine(
+            $"NODIVRA TLS | {component} certificate " +
+            "authorization update SUCCESS");
     }
 
     // ==================================================

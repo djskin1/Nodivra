@@ -111,6 +111,7 @@ public static class NodivraServerConfiguration
             provider,
             "Kestrel:Certificates:Default:Location");
 
+
         // ======================================================
         // EXPLICIT PRODUCTION CERTIFICATE IDENTIFICATION
         // ======================================================
@@ -122,6 +123,33 @@ public static class NodivraServerConfiguration
         RequireValue(
             provider,
             "Tls:CertificateSha256");
+
+        // Require explicit installed renewal authorization.
+        // An empty string means no replacement is pending.
+
+        if (!provider.TryGet(
+                "Tls:PendingCertificateSha256",
+                out var pendingCertificate) ||
+
+            pendingCertificate is null)
+        {
+            throw new InvalidOperationException(
+                "NODIVRA TLS | Installed certificate " +
+                "renewal authorization is missing.");
+        }
+
+        pendingCertificate =
+            pendingCertificate.Trim();
+
+        if (pendingCertificate.Length != 0 &&
+            (pendingCertificate.Length != 64 ||
+             !pendingCertificate.All(Uri.IsHexDigit)))
+        {
+            throw new InvalidOperationException(
+                "NODIVRA TLS | Invalid pending certificate " +
+                "SHA-256 fingerprint.");
+        }
+
 
         // ==============================================
         // WEB TO API CONNECTION
