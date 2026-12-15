@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Hosting.WindowsServices;
+using Microsoft.Extensions.Logging.EventLog;
 using Nodivra.Api.Security;
 using Nodivra.Api.Setup;
 using Nodivra.Infrastructure.Data;
@@ -42,8 +44,46 @@ var applicationArgs = args
             StringComparison.OrdinalIgnoreCase))
     .ToArray();
 
+var isWindowsService =
+    OperatingSystem.IsWindows() &&
+    WindowsServiceHelpers.IsWindowsService();
+
 var builder =
-    WebApplication.CreateBuilder(applicationArgs);
+    WebApplication.CreateBuilder(
+        new WebApplicationOptions
+        {
+            Args = applicationArgs,
+
+            ContentRootPath =
+                isWindowsService
+                    ? AppContext.BaseDirectory
+                    : null
+        });
+
+// ======================================================
+// WINDOWS SERVICE HOSTING
+// ======================================================
+
+if (OperatingSystem.IsWindows() &&
+    isWindowsService)
+{
+    if (initializeDatabase ||
+        builder.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "NODIVRA SERVICE | Invalid API service mode.");
+    }
+
+    builder.Services.AddWindowsService(options =>
+    {
+        options.ServiceName =
+            NodivraServiceIdentity.ApiServiceName;
+    });
+
+    builder.Logging.AddFilter<EventLogLoggerProvider>(
+        "Nodivra",
+        LogLevel.Information);
+}
 
 // ======================================================
 // INSTALLED PRODUCTION CONFIGURATION
@@ -51,6 +91,34 @@ var builder =
 
 if (!builder.Environment.IsDevelopment())
 {
+    if (!OperatingSystem.IsWindows())
+    {
+        throw new PlatformNotSupportedException(
+            "NODIVRA | Production requires Windows.");
+    }
+
+    if (!initializeDatabase)
+    {
+        if (!isWindowsService)
+        {
+            throw new InvalidOperationException(
+                "NODIVRA SERVICE | Production API must " +
+                "run as a Windows service.");
+        }
+
+        NodivraServiceIdentity.Require(
+            NodivraDeploymentPaths.Api);
+
+        NodivraProductionLayout.ValidateRuntime(
+            NodivraDeploymentPaths.Api);
+    }
+    else
+    {
+        NodivraProductionLayout
+            .ValidateConfigurationFile(
+                NodivraDeploymentPaths.Api);
+    }
+
     var configurationPath =
         NodivraDeploymentPaths.RequireConfigurationFile(
             NodivraDeploymentPaths.Api);
@@ -136,12 +204,44 @@ var requireHybridOnly =
 
 // Validate Windows before starting the API.
 
-await NodivraWindowsTlsPolicy.ValidateAsync(
-    requireTls13,
-    requireHybridPreferred: requireHybridOnly,
-    requireHybridOnly: requireHybridOnly,
-    writeLog: Console.WriteLine);
+if (isDevelopment)
+{
+    await NodivraWindowsTlsPolicy.ValidateAsync(
+        requireTls13,
 
+        requireHybridPreferred:
+            requireHybridOnly,
+
+        requireHybridOnly:
+            requireHybridOnly,
+
+        writeLog:
+            Console.WriteLine);
+}
+else
+{
+    builder.Services.AddNodivraStartupCheck(
+        (services, cancellationToken) =>
+        {
+            var logger = services
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("Nodivra.Tls");
+
+            return NodivraWindowsTlsPolicy.ValidateAsync(
+                requireTls13,
+
+                requireHybridPreferred:
+                    requireHybridOnly,
+
+                requireHybridOnly:
+                    requireHybridOnly,
+
+                writeLog:
+                    message => logger.LogInformation(
+                        "{TlsMessage}",
+                        message));
+        });
+}
 
 NodivraTlsCertificatePolicy.ValidateConfiguration(
     builder.Configuration,
@@ -495,9 +595,21 @@ builder.Services.AddScoped<Nodivra.Infrastructure.Security.NodivraAuditService>(
 
 // Encrypts the stored client secret.
 // Configure persistent protected keys for production.
-builder.Services
-    .AddDataProtection()
-    .SetApplicationName("Nodivra.Api");
+NodivraDataProtectionConfiguration.Configure(
+    builder.Services,
+
+    applicationName:
+        "Nodivra.Api",
+
+    isDevelopment:
+        isDevelopment,
+
+    productionDirectory:
+        isDevelopment
+            ? null
+            : NodivraDeploymentPaths
+                .GetDataProtectionDirectory(
+                    NodivraDeploymentPaths.Api));
 
 builder.Services.AddScoped<
     Nodivra.Api.Services.NodivraM365SettingsService>();
@@ -514,6 +626,43 @@ builder.Services
         {
             AllowAutoRedirect = false
         });
+
+
+// ======================================================
+// PRODUCTION STARTUP VALIDATION
+// ======================================================
+
+if (!isDevelopment)
+{
+    builder.Services.AddNodivraStartupCheck(
+        async (services, cancellationToken) =>
+        {
+            var logger = services
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("Nodivra.Api");
+
+            await NodivraDatabaseReadiness.ValidateAsync(
+                connectionString
+                    ?? throw new InvalidOperationException(
+                        "Database configuration is missing."),
+
+                logger,
+
+                cancellationToken);
+
+            NodivraDataProtectionConfiguration.Validate(
+                services,
+
+                NodivraDeploymentPaths
+                    .GetDataProtectionDirectory(
+                        NodivraDeploymentPaths.Api),
+
+                logger);
+
+            logger.LogInformation(
+                "NODIVRA SERVICE | API startup checks SUCCESS");
+        });
+}
 
 // ======================================================
 // BUILD APPLICATION
@@ -588,20 +737,14 @@ if (app.Environment.IsDevelopment() &&
 // DATABASE INITIALIZATION
 // ======================================================
 
+
 if (app.Environment.IsDevelopment())
 {
     await NodivraDatabaseInitializer.InitializeAsync(
         connectionString
             ?? throw new InvalidOperationException(
                 "Database configuration is missing."),
-        app.Logger);
-}
-else
-{
-    await NodivraDatabaseReadiness.ValidateAsync(
-        connectionString
-            ?? throw new InvalidOperationException(
-                "Database configuration is missing."),
+
         app.Logger);
 }
 

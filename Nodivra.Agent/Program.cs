@@ -1,5 +1,7 @@
 using Nodivra.Agent;
 using Nodivra.Shared;
+using Microsoft.Extensions.Hosting.WindowsServices;
+using Microsoft.Extensions.Logging.EventLog;
 
 var enrollmentMode =
     args.Contains("--enroll");
@@ -17,11 +19,50 @@ if (enrollmentMode && recoveryMode)
     return;
 }
 
+
+var isWindowsService =
+    OperatingSystem.IsWindows() &&
+    WindowsServiceHelpers.IsWindowsService();
+
 var builder =
     Host.CreateApplicationBuilder(
-        args.Where(a =>
-            a != "--enroll" &&
-            a != "--recover").ToArray());
+        new HostApplicationBuilderSettings
+        {
+            Args = args.Where(a =>
+                a != "--enroll" &&
+                a != "--recover").ToArray(),
+
+            ContentRootPath =
+                isWindowsService
+                    ? AppContext.BaseDirectory
+                    : null
+        });
+
+// ==============================================
+// WINDOWS SERVICE HOSTING
+// ==============================================
+
+if (OperatingSystem.IsWindows() &&
+    isWindowsService)
+{
+    if (enrollmentMode ||
+        recoveryMode ||
+        builder.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "NODIVRA SERVICE | Invalid Agent service mode.");
+    }
+
+    builder.Services.AddWindowsService(options =>
+    {
+        options.ServiceName =
+            NodivraServiceIdentity.AgentServiceName;
+    });
+
+    builder.Logging.AddFilter<EventLogLoggerProvider>(
+        "Nodivra",
+        LogLevel.Information);
+}
 
 
 // ==============================================
@@ -30,11 +71,35 @@ var builder =
 
 if (!builder.Environment.IsDevelopment())
 {
-    var configurationPath =
-        NodivraDeploymentPaths.RequireConfigurationFile(
+
+    if (!builder.Environment.IsDevelopment())
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            throw new PlatformNotSupportedException(
+                "NODIVRA | Production requires Windows.");
+        }
+
+        if (!enrollmentMode &&
+            !recoveryMode &&
+            !isWindowsService)
+        {
+            throw new InvalidOperationException(
+                "NODIVRA SERVICE | Production Agent must " +
+                "run as a Windows service.");
+        }
+
+        NodivraServiceIdentity.Require(
             NodivraDeploymentPaths.Agent);
 
-    builder.Configuration.AddJsonFile(
+        NodivraProductionLayout.ValidateRuntime(
+            NodivraDeploymentPaths.Agent);
+
+        var configurationPath =
+            NodivraDeploymentPaths.RequireConfigurationFile(
+                NodivraDeploymentPaths.Agent);
+
+        builder.Configuration.AddJsonFile(
         configurationPath,
         optional: false,
         reloadOnChange: false);
@@ -136,13 +201,49 @@ var requireHybridOnly =
 var requireHybridPreferred =
     !isDevelopment || requireHybridOnly;
 
-await NodivraWindowsTlsPolicy.ValidateAsync(
-    requireTls13,
-    requireHybridPreferred: requireHybridPreferred,
-    requireHybridOnly: requireHybridOnly,
-    writeLog: Console.WriteLine);
 
-Console.WriteLine(
+    if (isDevelopment ||
+        enrollmentMode ||
+        recoveryMode)
+    {
+        await NodivraWindowsTlsPolicy.ValidateAsync(
+            requireTls13,
+
+            requireHybridPreferred:
+                requireHybridPreferred,
+
+            requireHybridOnly:
+                requireHybridOnly,
+
+            writeLog:
+                Console.WriteLine);
+    }
+    else
+    {
+        builder.Services.AddNodivraStartupCheck(
+            (services, cancellationToken) =>
+            {
+                var logger = services
+                    .GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("Nodivra.Tls");
+
+                return NodivraWindowsTlsPolicy.ValidateAsync(
+                    requireTls13,
+
+                    requireHybridPreferred:
+                        requireHybridPreferred,
+
+                    requireHybridOnly:
+                        requireHybridOnly,
+
+                    writeLog:
+                        message => logger.LogInformation(
+                            "{TlsMessage}",
+                            message));
+            });
+    }
+
+    Console.WriteLine(
     "NODIVRA TLS | Component: Nodivra.Agent");
 
 Console.WriteLine(
@@ -200,11 +301,47 @@ builder.Services.AddHttpClient(
 
 builder.Services.AddHostedService<Worker>();
 
-// ==============================================
-// SECURE RECOVERY MODE
-// ==============================================
 
-if (recoveryMode)
+    // ==============================================
+    // PRODUCTION AGENT IDENTITY CHECK
+    // ==============================================
+
+    if (!isDevelopment &&
+        !enrollmentMode &&
+        !recoveryMode)
+    {
+        builder.Services.AddNodivraStartupCheck(
+            (services, cancellationToken) =>
+            {
+                var logger = services
+                    .GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("Nodivra.Agent");
+
+                var identity =
+                    NodivraAgentIdentity.LoadOrCreate(
+                        builder.Configuration);
+
+                using var pqcIdentity =
+                    NodivraAgentPqcIdentity.LoadOrCreate(
+                        builder.Configuration,
+                        identity.AgentId);
+
+                logger.LogInformation(
+                    "NODIVRA SERVICE | Agent identity SUCCESS");
+
+                logger.LogInformation(
+                    "NODIVRA PQC | Agent KeyId: {KeyId}",
+                    pqcIdentity.GetKeyId());
+
+                return Task.CompletedTask;
+            });
+    }
+
+    // ==============================================
+    // SECURE RECOVERY MODE
+    // ==============================================
+
+    if (recoveryMode)
 {
     using var host = builder.Build();
 

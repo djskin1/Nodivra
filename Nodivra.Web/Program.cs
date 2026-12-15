@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Hosting.WindowsServices;
+using Microsoft.Extensions.Logging.EventLog;
 using Nodivra.Infrastructure.Data;
 using Nodivra.Infrastructure.Security;
 using Nodivra.Web.Components;
@@ -30,8 +32,47 @@ var applicationArgs = args
             StringComparison.OrdinalIgnoreCase))
     .ToArray();
 
+
+var isWindowsService =
+    OperatingSystem.IsWindows() &&
+    WindowsServiceHelpers.IsWindowsService();
+
 var builder =
-    WebApplication.CreateBuilder(applicationArgs);
+    WebApplication.CreateBuilder(
+        new WebApplicationOptions
+        {
+            Args = applicationArgs,
+
+            ContentRootPath =
+                isWindowsService
+                    ? AppContext.BaseDirectory
+                    : null
+        });
+
+// ======================================================
+// WINDOWS SERVICE HOSTING
+// ======================================================
+
+if (OperatingSystem.IsWindows() &&
+    isWindowsService)
+{
+    if (initializeJwt ||
+        builder.Environment.IsDevelopment())
+    {
+        throw new InvalidOperationException(
+            "NODIVRA SERVICE | Invalid Web service mode.");
+    }
+
+    builder.Services.AddWindowsService(options =>
+    {
+        options.ServiceName =
+            NodivraServiceIdentity.WebServiceName;
+    });
+
+    builder.Logging.AddFilter<EventLogLoggerProvider>(
+        "Nodivra",
+        LogLevel.Information);
+}
 
 // ======================================================
 // INITIAL JWT KEY PROVISIONING
@@ -41,6 +82,13 @@ if (initializeJwt)
 {
     var provisioningDevelopment =
         builder.Environment.IsDevelopment();
+
+    if (!provisioningDevelopment)
+    {
+        throw new InvalidOperationException(
+            "NODIVRA SETUP | Production JWT provisioning " +
+            "must run through the installed Web service.");
+    }
 
     Console.WriteLine(
         "NODIVRA SETUP | JWT provisioning started.");
@@ -90,8 +138,28 @@ if (initializeJwt)
 // INSTALLED PRODUCTION CONFIGURATION
 // ======================================================
 
+
 if (!builder.Environment.IsDevelopment())
 {
+    if (!OperatingSystem.IsWindows())
+    {
+        throw new PlatformNotSupportedException(
+            "NODIVRA | Production requires Windows.");
+    }
+
+    if (!isWindowsService)
+    {
+        throw new InvalidOperationException(
+            "NODIVRA SERVICE | Production Web must " +
+            "run as a Windows service.");
+    }
+
+    NodivraServiceIdentity.Require(
+        NodivraDeploymentPaths.Web);
+
+    NodivraProductionLayout.ValidateRuntime(
+        NodivraDeploymentPaths.Web);
+
     var configurationPath =
         NodivraDeploymentPaths.RequireConfigurationFile(
             NodivraDeploymentPaths.Web);
@@ -198,7 +266,37 @@ using var pqcJwtKeys =
 // Development may initialize automatically.
 // Production requires explicit provisioning.
 
-pqcJwtKeys.RotateIfDue();
+
+// ======================================================
+// ONE-TIME PRODUCTION JWT PROVISIONING
+// ======================================================
+
+var allowInitialJwtProvisioning = false;
+
+if (!isDevelopment)
+{
+    var provisioningMarker =
+        NodivraDeploymentPaths
+            .GetJwtProvisioningMarker();
+
+    if (File.Exists(provisioningMarker))
+    {
+        // Consume the one-time authorization before
+        // generating the production signing key.
+
+        File.Delete(provisioningMarker);
+
+        allowInitialJwtProvisioning = true;
+
+        Console.WriteLine(
+            "NODIVRA JWT | Initial provisioning authorized");
+    }
+}
+
+pqcJwtKeys.RotateIfDue(
+    allowInitialProvisioning:
+        allowInitialJwtProvisioning);
+
 
 var activeJwtKeyId =
     pqcJwtKeys.ValidatePublicRing();
@@ -328,7 +426,23 @@ builder.Services.AddScoped<Nodivra.Web.Services.NodivraProfileService>();
 // MFA services
 // ======================================================
 
-builder.Services.AddDataProtection().SetApplicationName("Nodivra.Web");
+
+NodivraDataProtectionConfiguration.Configure(
+    builder.Services,
+
+    applicationName:
+        "Nodivra.Web",
+
+    isDevelopment:
+        isDevelopment,
+
+    productionDirectory:
+        isDevelopment
+            ? null
+            : NodivraDeploymentPaths
+                .GetDataProtectionDirectory(
+                    NodivraDeploymentPaths.Web));
+
 builder.Services.AddScoped<NodivraMfaService>();
 builder.Services.AddScoped<Nodivra.Infrastructure.Users.NodivraProfileRepository>();
 
@@ -401,6 +515,71 @@ builder.Services.AddScoped<Nodivra.Web.Services.NodivraVersionService>();
 // Security adit
 // ======================================================
 builder.Services.AddScoped<Nodivra.Infrastructure.Security.NodivraAuditService>();
+
+
+// ======================================================
+// PRODUCTION STARTUP VALIDATION
+// ======================================================
+
+if (!isDevelopment)
+{
+    builder.Services.AddNodivraStartupCheck(
+        async (services, cancellationToken) =>
+        {
+            var logger = services
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("Nodivra.Web");
+
+            await NodivraDatabaseReadiness.ValidateAsync(
+                nodivraConnection,
+                logger,
+                cancellationToken);
+
+            NodivraDataProtectionConfiguration.Validate(
+                services,
+
+                NodivraDeploymentPaths
+                    .GetDataProtectionDirectory(
+                        NodivraDeploymentPaths.Web),
+
+                logger);
+
+            await using var scope =
+                services.CreateAsyncScope();
+
+            var database =
+                scope.ServiceProvider
+                    .GetRequiredService<NodivraDbContext>();
+
+            var administratorExists =
+                await (
+                    from user in database.Users
+
+                    join userRole in database.UserRoles
+                        on user.Id equals userRole.UserId
+
+                    join role in database.Roles
+                        on userRole.RoleId equals role.Id
+
+                    where user.IsActive &&
+                          role.Name == "Administrator"
+
+                    select user.Id
+
+                ).AnyAsync(cancellationToken);
+
+            if (!administratorExists)
+            {
+                throw new InvalidOperationException(
+                    "NODIVRA SETUP | No active Administrator. " +
+                    "Complete the server installation first.");
+            }
+
+            logger.LogInformation(
+                "NODIVRA SERVICE | Web startup checks SUCCESS");
+        });
+}
+
 
 var app = builder.Build();
 
@@ -530,35 +709,33 @@ app.MapRazorComponents<App>()
 app.MapNodivraAuth();
 app.MapNodivraPasskeys();
 
+
+// ======================================================
+// DEVELOPMENT DATABASE AND ADMINISTRATOR BOOTSTRAP
+// ======================================================
+
 if (app.Environment.IsDevelopment())
 {
     await NodivraDatabaseInitializer.InitializeAsync(
         nodivraConnection,
         app.Logger);
-}
-else
-{
-    await NodivraDatabaseReadiness.ValidateAsync(
-        nodivraConnection,
-        app.Logger);
-}
 
-try
-{
-    await NodivraAuthEndpoints
-        .BootstrapAdministratorAsync(
-            app.Services,
-            app.Configuration,
-            app.Logger);
-}
-catch (Exception ex)
-{
-    app.Logger.LogError(
-        ex,
-        "NODIVRA Administrator bootstrap failed.");
+    try
+    {
+        await NodivraAuthEndpoints
+            .BootstrapAdministratorAsync(
+                app.Services,
+                app.Configuration,
+                app.Logger);
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogError(
+            ex,
+            "NODIVRA Administrator bootstrap failed.");
 
-    throw;
+        throw;
+    }
 }
-
 
 app.Run();

@@ -140,4 +140,12 @@ public static class NodivraDeploymentPaths
             "Jwt",
             "Private");
     }
+
+    public static string GetJwtProvisioningMarker()
+    {
+        return Path.Combine(
+            GetJwtPrivateDirectory(),
+            "initialize-jwt.pending");
+    }
+
 }
