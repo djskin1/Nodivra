@@ -7,7 +7,7 @@
        ============================================= -->
 
   <PropertyGroup>
-    <NodivraAgentVersion>1.7.1</NodivraAgentVersion>
+    <NodivraAgentVersion>1.7.2</NodivraAgentVersion>
     <NodivraApiVersion>1.12.3</NodivraApiVersion>
     <NodivraWebVersion>1.12.2</NodivraWebVersion>
   </PropertyGroup>
