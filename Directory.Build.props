@@ -8,8 +8,8 @@
 
   <PropertyGroup>
     <NodivraAgentVersion>1.7.2</NodivraAgentVersion>
-    <NodivraApiVersion>1.13.0</NodivraApiVersion>
-    <NodivraWebVersion>1.13.0</NodivraWebVersion>
+    <NodivraApiVersion>1.14.0</NodivraApiVersion>
+    <NodivraWebVersion>1.14.0</NodivraWebVersion>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Nodivra.Agent'">
