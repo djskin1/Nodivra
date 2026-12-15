@@ -252,6 +252,7 @@ NodivraTlsCertificatePolicy.ValidateConfiguration(
 // EXPLICIT PRODUCTION TLS CERTIFICATE BINDING
 // ======================================================
 
+
 using var productionCertificateBinding =
     isDevelopment
         ? null
@@ -260,6 +261,37 @@ using var productionCertificateBinding =
 if (!isDevelopment)
 {
     builder.WebHost.PreferHostingUrls(false);
+
+    // ==================================================
+    // AUTOMATIC PRODUCTION CERTIFICATE RENEWAL
+    // ==================================================
+
+    builder.Services.AddHostedService<
+        NodivraCertificateRenewalService>(
+        services =>
+            new NodivraCertificateRenewalService(
+                productionCertificateBinding!,
+
+                builder.Configuration,
+
+                NodivraDeploymentPaths.GetConfigurationFile(
+                    NodivraDeploymentPaths.Api),
+
+                () =>
+                {
+                    if (!OperatingSystem.IsWindows())
+                    {
+                        throw new PlatformNotSupportedException(
+                            "NODIVRA | Production requires Windows.");
+                    }
+
+                    NodivraProductionLayout
+                        .ValidateConfigurationFile(
+                            NodivraDeploymentPaths.Api);
+                },
+
+                services.GetRequiredService<
+                    ILogger<NodivraCertificateRenewalService>>()));
 }
 
 builder.WebHost.ConfigureKestrel(options =>

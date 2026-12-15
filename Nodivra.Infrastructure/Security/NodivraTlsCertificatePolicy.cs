@@ -115,7 +115,8 @@ public static class NodivraTlsCertificatePolicy
 
     public static X509Certificate2 LoadInstalledCertificate(
         IConfiguration configuration,
-        Action<string> writeLog)
+        Action<string> writeLog,
+        string? approvedFingerprint = null)
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -131,8 +132,9 @@ public static class NodivraTlsCertificatePolicy
         var dnsName =
             configuration["Tls:CertificateDnsName"]?.Trim();
 
-        var expectedHash =
-            configuration["Tls:CertificateSha256"]?.Trim();
+        var expectedHash = (approvedFingerprint ??
+            configuration["Tls:CertificateSha256"])
+            ?.Trim();
 
         if (string.IsNullOrWhiteSpace(dnsName) ||
             Uri.CheckHostName(dnsName) != UriHostNameType.Dns)
