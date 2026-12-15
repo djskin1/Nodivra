@@ -248,11 +248,33 @@ NodivraTlsCertificatePolicy.ValidateConfiguration(
     isDevelopment,
     Console.WriteLine);
 
+// ======================================================
+// EXPLICIT PRODUCTION TLS CERTIFICATE BINDING
+// ======================================================
 
-// Configure HTTPS.
+using var productionCertificateBinding =
+    isDevelopment
+        ? null
+        : new NodivraKestrelCertificateBinding();
+
+if (!isDevelopment)
+{
+    builder.WebHost.PreferHostingUrls(false);
+}
 
 builder.WebHost.ConfigureKestrel(options =>
 {
+    if (productionCertificateBinding is not null)
+    {
+        productionCertificateBinding.Configure(
+            options,
+            builder.Configuration);
+
+        return;
+    }
+
+    // Preserve existing Development behavior.
+
     options.ConfigureHttpsDefaults(https =>
     {
         https.SslProtocols =
@@ -272,6 +294,7 @@ builder.WebHost.ConfigureKestrel(options =>
         }
     });
 });
+
 
 
 // ======================================================
@@ -638,11 +661,17 @@ if (!isDevelopment)
         async (services, cancellationToken) =>
         {
             var logger = services
-                .GetRequiredService<ILoggerFactory>()
-                .CreateLogger("Nodivra.Api");
+    .GetRequiredService<ILoggerFactory>()
+    .CreateLogger("Nodivra.Api");
+
+            // Validate the installed production TLS certificate.
+
+            productionCertificateBinding!.Initialize(builder.Configuration, message => logger.LogInformation(
+                "{TlsMessage}",
+                message));
 
             await NodivraDatabaseReadiness.ValidateAsync(
-                connectionString
+                            connectionString
                     ?? throw new InvalidOperationException(
                         "Database configuration is missing."),
 

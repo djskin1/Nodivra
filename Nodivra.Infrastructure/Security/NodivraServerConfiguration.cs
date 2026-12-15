@@ -100,8 +100,8 @@ public static class NodivraServerConfiguration
         // ==============================================
 
         RequireValue(
-            provider,
-            "Kestrel:Certificates:Default:Subject");
+    provider,
+    "Kestrel:Certificates:Default:Subject");
 
         RequireValue(
             provider,
@@ -110,6 +110,18 @@ public static class NodivraServerConfiguration
         RequireValue(
             provider,
             "Kestrel:Certificates:Default:Location");
+
+        // ======================================================
+        // EXPLICIT PRODUCTION CERTIFICATE IDENTIFICATION
+        // ======================================================
+
+        RequireValue(
+            provider,
+            "Tls:CertificateDnsName");
+
+        RequireValue(
+            provider,
+            "Tls:CertificateSha256");
 
         // ==============================================
         // WEB TO API CONNECTION

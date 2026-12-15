@@ -202,19 +202,68 @@ var requireHybridOnly =
             .RequireHybridOnlyConfigurationKey,
         false);
 
-await NodivraWindowsTlsPolicy.ValidateAsync(
-    requireTls13,
-    requireHybridPreferred: requireHybridOnly,
-    requireHybridOnly: requireHybridOnly,
-    writeLog: Console.WriteLine);
+
+if (isDevelopment)
+{
+    await NodivraWindowsTlsPolicy.ValidateAsync(
+        requireTls13,
+        requireHybridPreferred: requireHybridOnly,
+        requireHybridOnly: requireHybridOnly,
+        writeLog: Console.WriteLine);
+}
+else
+{
+    builder.Services.AddNodivraStartupCheck(
+        (services, cancellationToken) =>
+        {
+            var logger = services
+                .GetRequiredService<ILoggerFactory>()
+                .CreateLogger("Nodivra.Tls");
+
+            return NodivraWindowsTlsPolicy.ValidateAsync(
+                requireTls13,
+                requireHybridPreferred: requireHybridOnly,
+                requireHybridOnly: requireHybridOnly,
+                writeLog:
+                    message => logger.LogInformation(
+                        "{TlsMessage}",
+                        message));
+        });
+}
 
 NodivraTlsCertificatePolicy.ValidateConfiguration(
     builder.Configuration,
     isDevelopment,
     Console.WriteLine);
 
+
+// ======================================================
+// EXPLICIT PRODUCTION TLS CERTIFICATE BINDING
+// ======================================================
+
+using var productionCertificateBinding =
+    isDevelopment
+        ? null
+        : new NodivraKestrelCertificateBinding();
+
+if (!isDevelopment)
+{
+    builder.WebHost.PreferHostingUrls(false);
+}
+
 builder.WebHost.ConfigureKestrel(options =>
 {
+    if (productionCertificateBinding is not null)
+    {
+        productionCertificateBinding.Configure(
+            options,
+            builder.Configuration);
+
+        return;
+    }
+
+    // Preserve existing Development behavior.
+
     options.ConfigureHttpsDefaults(https =>
     {
         https.SslProtocols =
@@ -234,11 +283,6 @@ builder.WebHost.ConfigureKestrel(options =>
         }
     });
 });
-
-// ======================================================
-// NODIVRA JWT SIGNING KEY
-// ======================================================
-
 
 // ======================================================
 // NODIVRA ML-DSA-65 JWT SIGNING
@@ -516,7 +560,6 @@ builder.Services.AddScoped<Nodivra.Web.Services.NodivraVersionService>();
 // ======================================================
 builder.Services.AddScoped<Nodivra.Infrastructure.Security.NodivraAuditService>();
 
-
 // ======================================================
 // PRODUCTION STARTUP VALIDATION
 // ======================================================
@@ -529,6 +572,17 @@ if (!isDevelopment)
             var logger = services
                 .GetRequiredService<ILoggerFactory>()
                 .CreateLogger("Nodivra.Web");
+
+            // Initialize the exact validated TLS certificate.
+
+            productionCertificateBinding!.Initialize(
+                builder.Configuration,
+
+                message => logger.LogInformation(
+                    "{TlsMessage}",
+                    message));
+
+            // Validate database readiness.
 
             await NodivraDatabaseReadiness.ValidateAsync(
                 nodivraConnection,
@@ -580,9 +634,7 @@ if (!isDevelopment)
         });
 }
 
-
 var app = builder.Build();
-
 
 // ======================================================
 // TLS SECURITY STATUS
